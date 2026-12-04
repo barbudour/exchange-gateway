@@ -342,6 +342,8 @@ def main():
         st["messages"] = len(tr)
         st["models"] = models_used(con, sid)
         stats[sid] = st
+        session_models = st["models"]
+        primary = session_models[0] if session_models else None
         registry.append(
             {
                 "session_id": sid,
@@ -349,7 +351,13 @@ def main():
                 "role": "root" if not s["parent_id"] else "child",
                 "title": s["title"],
                 "task": s["goal"] or s["title"],
-                "harness": s["harness"],
+                "harness": "MultiTool (desktop app) / "
+                + ("harness=current" if s["harness"] == "current" else "harness не записан")
+                + "; версия приложения в БД сессий не хранится",
+                "model": (
+                    f"{primary['provider']}/{primary['model']}" if primary else "недоступно в БД"
+                ),
+                "models_all": session_models,
                 "directory": s["directory"],
                 "time_started": iso(s["time_created"]),
                 "time_ended": iso(s["time_updated"]),
