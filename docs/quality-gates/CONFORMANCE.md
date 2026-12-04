@@ -123,7 +123,7 @@
 
 | Проверка | Команда | Результат |
 | --- | --- | --- |
-| Тесты `app` | `cd app && ./gradlew test` | `BUILD SUCCESSFUL`, 41 тест, 0 падений (`ExchangeApiTest` 17, `ReconcileTest` 10, `JobTransitionsTest` 10, `DeliveryWorkerTest` 4) |
+| Тесты `app` | `cd app && ./gradlew test` | `BUILD SUCCESSFUL`, 42 теста, 0 падений (`ExchangeApiTest` 18, `ReconcileTest` 10, `JobTransitionsTest` 10, `DeliveryWorkerTest` 4) |
 | Форматирование `app` | `cd app && ./gradlew spotlessCheck` | без нарушений |
 | Тесты `emulator` | `cd emulator && ./gradlew test` | в модуле нет ни одного теста — `build/test-results/` пуст; эмулятор проверяется живыми запросами (см. ниже) |
 | Форматирование `emulator` | `cd emulator && ./gradlew spotlessCheck` | без нарушений |
@@ -137,6 +137,8 @@
 | --- | --- |
 | Нормальный обмен (`POST /api/initiator/jobs`, `X-User: ivan`) | `SENDING` → через ~3 с `DONE`, `resultConfirmed: true`, `internalState: EXECUTED`; `/reconcile` → `divergence: false`, `executedByEmulator: 1` |
 | `LOSE_RESPONSE_AFTER_EXECUTION` + 2 повтора | журнал эмулятора `count 1`, `executedCount 1` — двойного исполнения нет; в приложении 3 попытки `ACCEPTED`; `/reconcile` → `attemptsSent: 3`, `resultsReceived: 1`, `divergence: false` (разные `delivery_id`, дедуп по `business_key` у эмулятора) |
+| Аутентификация: запрос без `X-User` или с неизвестным пользователем (`GET /api/initiator/jobs`) | 401 `{"error":"не указан пользователь (X-User)"}` |
+| Чужая роль: `ivan` → `/api/operator/divergences`, `ops` → `/api/initiator/jobs` | 403 |
 | `UNAVAILABLE` затем `NORMAL` + повтор | `{"outcome":"TEMPORARY"}` → `{"outcome":"ACCEPTED"}`, задание не откатывается из `EXECUTED` |
 | `POST /jobs/{id}/declare` по уже подтверждённому исполнению | `409 {"error":"исполнение уже подтверждено"}`; витрина остаётся `DONE`, отчёт относит задание к `executed`, не к `declaredNotConfirmed` |
 | Внешний `businessKey` при создании + `LOSE_RESPONSE_AFTER_EXECUTION` | ключ `56b36b3b-…` из запроса попал в задание (`GET /api/operator/jobs/{id}` → тот же `businessKey`, `internalState: EXECUTED`), в сценарий эмулятора (`GET /scenarios/{key}` → `mode: LOSE_RESPONSE_AFTER_EXECUTION`) и в его журнал (`count 1`, `executedCount 1`); результат подтянут воркером (`RESULT_APPLIED`); `/reconcile` → `attemptsSent: 2`, `resultsReceived: 1`, `divergence: false`; `/retry` → `ACCEPTED`, журнал по-прежнему `count 1` |

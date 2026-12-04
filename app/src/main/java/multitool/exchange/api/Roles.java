@@ -9,6 +9,11 @@ record Roles(AppUser user) {
   static final String INITIATOR = "initiator";
   static final String OPERATOR = "operator";
 
+  /** Пользователь не назван вовсе — это отсутствие аутентификации (401), а не отказ по роли. */
+  boolean isAnonymous() {
+    return user == null;
+  }
+
   boolean isOperator() {
     return user != null && user.getRole() == AppUser.Role.OPERATOR;
   }

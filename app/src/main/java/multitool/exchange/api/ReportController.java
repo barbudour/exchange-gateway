@@ -42,7 +42,12 @@ public class ReportController {
   @GetMapping
   public ResponseEntity<?> completed(
       @RequestHeader(value = "X-User", required = false) String user) {
-    if (!roles.resolve(user).isOperator()) {
+    Roles r = roles.resolve(user);
+    if (r.isAnonymous()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+          .body(Map.of("error", "не указан пользователь (X-User)"));
+    }
+    if (!r.isOperator()) {
       return ResponseEntity.status(HttpStatus.FORBIDDEN)
           .body(Map.of("error", "нужна роль оператора"));
     }

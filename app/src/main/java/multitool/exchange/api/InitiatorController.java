@@ -52,6 +52,9 @@ public class InitiatorController {
       @RequestHeader(value = "X-User", required = false) String user,
       @RequestBody CreateRequest req) {
     Roles r = roles.resolve(user);
+    if (r.isAnonymous()) {
+      return unauthorized();
+    }
     if (!r.isInitiator()) {
       return ResponseEntity.status(HttpStatus.FORBIDDEN)
           .body(Map.of("error", "нужна роль инициатора"));
@@ -88,6 +91,9 @@ public class InitiatorController {
   @GetMapping("/jobs")
   public ResponseEntity<?> list(@RequestHeader(value = "X-User", required = false) String user) {
     Roles r = roles.resolve(user);
+    if (r.isAnonymous()) {
+      return unauthorized();
+    }
     if (!r.isInitiator()) {
       return ResponseEntity.status(HttpStatus.FORBIDDEN)
           .body(Map.of("error", "нужна роль инициатора"));
@@ -102,6 +108,9 @@ public class InitiatorController {
   public ResponseEntity<?> one(
       @RequestHeader(value = "X-User", required = false) String user, @PathVariable String id) {
     Roles r = roles.resolve(user);
+    if (r.isAnonymous()) {
+      return unauthorized();
+    }
     if (!r.isInitiator()) {
       return ResponseEntity.status(HttpStatus.FORBIDDEN)
           .body(Map.of("error", "нужна роль инициатора"));
@@ -120,6 +129,9 @@ public class InitiatorController {
   public ResponseEntity<?> history(
       @RequestHeader(value = "X-User", required = false) String user, @PathVariable String id) {
     Roles r = roles.resolve(user);
+    if (r.isAnonymous()) {
+      return unauthorized();
+    }
     if (!r.isInitiator()) {
       return ResponseEntity.status(HttpStatus.FORBIDDEN)
           .body(Map.of("error", "нужна роль инициатора"));
@@ -220,5 +232,10 @@ public class InitiatorController {
           .append('"');
     }
     return sb.append('}').toString();
+  }
+
+  private ResponseEntity<?> unauthorized() {
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+        .body(Map.of("error", "не указан пользователь (X-User)"));
   }
 }

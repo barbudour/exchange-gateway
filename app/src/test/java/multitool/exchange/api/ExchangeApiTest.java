@@ -55,6 +55,29 @@ class ExchangeApiTest {
     attempts.deleteAll();
   }
 
+  /**
+   * Отсутствие пользователя — это не «ошибка роли», а отсутствие аутентификации: README обещает
+   * 401, поэтому запрос без {@code X-User} должен отличаться от запроса чужой роли (403).
+   */
+  @Test
+  void missingUserIsUnauthorizedNotForbidden() {
+    ResponseEntity<String> anonymous =
+        rest.exchange(
+            "/api/initiator/jobs",
+            HttpMethod.GET,
+            new HttpEntity<>(new HttpHeaders()),
+            String.class);
+    assertThat(anonymous.getStatusCode().value()).isEqualTo(401);
+
+    ResponseEntity<String> wrongRole =
+        rest.exchange(
+            "/api/operator/divergences",
+            HttpMethod.GET,
+            new HttpEntity<>(as("ivan")),
+            String.class);
+    assertThat(wrongRole.getStatusCode().value()).isEqualTo(403);
+  }
+
   private HttpHeaders as(String user) {
     HttpHeaders h = new HttpHeaders();
     h.set("X-User", user);
@@ -263,13 +286,19 @@ class ExchangeApiTest {
 
   @Test
   void divergenceQueueIsOperatorOnly() {
-    var res = rest.getForEntity("/api/operator/divergences", Map.class);
+    ResponseEntity<String> res =
+        rest.exchange(
+            "/api/operator/divergences",
+            HttpMethod.GET,
+            new HttpEntity<>(as("ivan")),
+            String.class);
     assertThat(res.getStatusCode().value()).isEqualTo(403);
   }
 
   @Test
-  void unauthorisedRequestIsForbidden() {
+  void unauthorisedRequestClaimsAuthentication() {
+    // README: «X-User» — 401; действие не по роли — 403. Тело без заголовка — это анонимный запрос.
     var res = rest.getForEntity("/api/initiator/jobs", Map.class);
-    assertThat(res.getStatusCode().value()).isEqualTo(403);
+    assertThat(res.getStatusCode().value()).isEqualTo(401);
   }
 }
