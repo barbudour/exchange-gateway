@@ -24,7 +24,9 @@ if [ -f Dockerfile ]; then hadolint Dockerfile; else echo "нет Dockerfile —
 
 echo "== архив агентских сессий (сборка в temp)"
 tmp="$(mktemp -d)"
-python3 scripts/agent-archive.py --project . --out "$tmp" >/dev/null
+# --project сравнивается дословно с каталогом запуска сессий: относительный "."
+# молча даёт "сессий не найдено" и код 2.
+python3 scripts/agent-archive.py --project "$PWD" --out "$tmp" >/dev/null
 rm -rf "$tmp"
 
 echo "OK"
