@@ -96,6 +96,10 @@ class ReconcileTest {
     Job reloaded = jobs.findById(job.getId()).orElseThrow();
     assertThat(reloaded.isResultConfirmed()).isTrue();
     assertThat(exchange.latestAttempt(job.getId())).isEmpty();
+    // Запоздавший результат не теряется молча: в истории остаётся RESULT_LATE,
+    // поэтому смена трактовки D04 возможна без изменения наблюдаемости.
+    assertThat(events.findByJobIdOrderByTimeCreatedAsc(job.getId()))
+        .anyMatch(e -> JobEvent.Kind.RESULT_LATE.name().equals(e.getKind()));
   }
 
   /** Расхождение #10: при расхождении остаётся след в истории задания. */
