@@ -16,3 +16,8 @@ target/
 .gradle/
 **/build/
 !**/gradle/wrapper/gradle-wrapper.jar
+
+# Собранный SPA-бандл (cd web && npm run build)
+app/src/main/resources/static/
+web/node_modules/
+web/tsconfig.tsbuildinfo

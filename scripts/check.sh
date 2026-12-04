@@ -22,6 +22,15 @@ gitleaks dir . --config .gitleaks.toml --redact --exit-code 1 --no-banner
 echo "== Dockerfile (hadolint)"
 if [ -f Dockerfile ]; then hadolint Dockerfile; else echo "нет Dockerfile — пропуск"; fi
 
+echo "== фронт (типы и линт)"
+# Требует npm install в web/; без node_modules шаг пропускается, чтобы проверка
+# работала в окружении без установленных фронтовых зависимостей.
+if [ -d web/node_modules ]; then
+  (cd web && npm run --silent typecheck && npm run --silent lint)
+else
+  echo "web/node_modules нет — пропуск (cd web && npm install)"
+fi
+
 echo "== сквозной сценарий на живом стенде (E2E)"
 # Требует поднятый docker compose (app :8080, emulator :8081). Без него шаг пропускается,
 # чтобы статическая проверка не падала в окружении без контейнеров.

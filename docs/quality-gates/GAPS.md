@@ -12,10 +12,10 @@
 | Error Prone | Нет `build.gradle` | С каркасом Java |
 | Spotless | Нет `build.gradle` | С каркасом Java |
 | ArchUnit | Нет кода Java | После первых слоёв |
-| Knip | Нет `package.json` фронта | С кодом SPA |
-| Oxlint + oxfmt | Нет фронта | С кодом SPA |
-| `tsc --noEmit` | Нет фронта | С кодом SPA |
-| dependency-cruiser | Нет фронта | С кодом SPA |
+| Knip | Не установлен в `web/` | Отдельной задачей по `web/package.json` |
+| Oxlint + oxfmt | В `web/` только ESLint + `tsc` | Отдельной задачей по `web/` |
+| `tsc --noEmit` (вне `check.sh`) | Есть в `web/`, не в `check.sh` | Добавить шаг в `check.sh` |
+| dependency-cruiser | Не настроен для `web/` | Отдельной задачей по `web/` |
 | Squawk | Нет миграций Flyway | С первой миграцией |
 | `diff-cover` | Нет отчётов JaCoCo/lcov | После первых тестов |
 | Testcontainers | Не используется: docker-java в Testcontainers 1.20–1.21 шлёт API 1.32, а Docker Engine 29.x на dev-стенде требует ≥ 1.40 (`client version 1.32 is too old`). Проверено на стенде с Docker 29.6.1, JDK 23, Testcontainers 1.21.3 и docker-java 3.4.2. Интеграционные тесты работают на реальном PostgreSQL через `TEST_DB_URL` | Вернуться, когда в docker-java поднимут версию API по умолчанию или Docker откатят ниже 29 |
