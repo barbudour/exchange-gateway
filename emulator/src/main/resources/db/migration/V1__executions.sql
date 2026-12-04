@@ -24,3 +24,16 @@ CREATE TABLE scenario (
         'NORMAL', 'UNAVAILABLE', 'LOSE_RESPONSE_AFTER_EXECUTION', 'DELAY', 'CONTENT_REJECT'
     ))
 );
+
+-- Очередь исходящих результатов эмулятора: приложение забирает их само.
+CREATE TABLE result_outbox (
+    id            uuid PRIMARY KEY,
+    business_key  uuid        NOT NULL,
+    delivery_id   uuid        NOT NULL,
+    accepted_seqn bigint      NOT NULL,
+    status        text        NOT NULL,
+    created_at    timestamptz NOT NULL,
+    claimed_at    timestamptz
+);
+
+CREATE INDEX result_outbox_unclaimed_idx ON result_outbox (created_at) WHERE claimed_at IS NULL;

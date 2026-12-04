@@ -4,7 +4,7 @@ CREATE TABLE job (
     business_key    uuid        NOT NULL UNIQUE,
     initiator_id    text        NOT NULL,
     title           text        NOT NULL,
-    payload         jsonb       NOT NULL DEFAULT '{}'::jsonb,
+    payload         text        NOT NULL DEFAULT '{}',
     internal_state  text        NOT NULL,
     initiator_view  text        NOT NULL,
     result_confirmed boolean    NOT NULL DEFAULT false,
@@ -49,7 +49,7 @@ CREATE TABLE job_event (
     job_id      uuid        NOT NULL REFERENCES job (id) ON DELETE CASCADE,
     kind        text        NOT NULL,
     actor_id    text,
-    details     jsonb       NOT NULL DEFAULT '{}'::jsonb,
+    details     text        NOT NULL DEFAULT '{}',
     time_created timestamptz NOT NULL
 );
 
@@ -65,7 +65,7 @@ CREATE TABLE inbound_result (
     received_at   timestamptz NOT NULL,
     applied       boolean     NOT NULL DEFAULT false,
     late          boolean     NOT NULL DEFAULT false,
-    body          jsonb       NOT NULL DEFAULT '{}'::jsonb
+    body          text        NOT NULL DEFAULT '{}'
 );
 
 CREATE UNIQUE INDEX inbound_result_seq_idx ON inbound_result (job_id, accepted_seqn);
