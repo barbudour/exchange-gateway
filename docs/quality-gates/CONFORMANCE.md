@@ -112,7 +112,7 @@
 ## 7. Что не проверено
 
 - Тест независимости из ADR 0003 (остановить `app`, дать эмулятору исполнить, перезапустить) — вручную не воспроизводился.
-- Поведение при перезапуске `app` с незавершёнными `SENDING`-попытками (переиспользование `delivery_id` покрыто только модульным тестом).
+- Поведение при перезапуске `app` с незавершёнными `SENDING`-попытками: сам перезапуск процесса на стенде не воспроизводился, но его последствия проверены тестом — `ReconcileTest.unfinishedAttemptKeepsDeliveryIdAndAcceptsLateResult` (попытка остаётся в `SENDING` с тем же `deliveryId`, результат применяется к заданию).
 - Очередь разбирательства расхождений для оператора: проверено живым запросом (`GET /api/operator/divergences` → 200, `{"count":0,"divergences":[]}`); наполнение очереди при реальном расхождении покрыто тестом `ReconcileTest.executedWithoutResponseIsDivergence`, но вручную на стенде расхождение не воспроизводилось.
 - `#3` — расхождение остаётся: см. раздел 5.
 - `./scripts/check.sh` без окружения `mise` падает на `typos` (`line 14: typos: command not found`): инструмент объявлен в `mise.toml`, но не в `PATH` оболочки. Полный прогон — только через `mise exec -- ./scripts/check.sh`.
@@ -123,9 +123,9 @@
 
 | Проверка | Команда | Результат |
 | --- | --- | --- |
-| Тесты `app` | `cd app && ./gradlew test` | `BUILD SUCCESSFUL`, 30 тестов, 0 падений (`ExchangeApiTest` 11, `JobTransitionsTest` 10, `ReconcileTest` 5, `DeliveryWorkerTest` 4) |
+| Тесты `app` | `cd app && ./gradlew test` | `BUILD SUCCESSFUL`, 41 тест, 0 падений (`ExchangeApiTest` 17, `ReconcileTest` 10, `JobTransitionsTest` 10, `DeliveryWorkerTest` 4) |
 | Форматирование `app` | `cd app && ./gradlew spotlessCheck` | без нарушений |
-| Тесты `emulator` | `cd emulator && ./gradlew test` | без падений |
+| Тесты `emulator` | `cd emulator && ./gradlew test` | в модуле нет ни одного теста — `build/test-results/` пуст; эмулятор проверяется живыми запросами (см. ниже) |
 | Форматирование `emulator` | `cd emulator && ./gradlew spotlessCheck` | без нарушений |
 | Скрипты качества | `mise exec -- ./scripts/check.sh` | Ruff check, Ruff format, rumdl (11 файлов), `typos`, `shellcheck`, `gitleaks` (no leaks), hadolint (Dockerfile нет — пропуск), сборка архива сессий — без замечаний |
 

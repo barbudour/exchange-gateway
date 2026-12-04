@@ -254,4 +254,32 @@ class ReconcileTest {
         .doesNotContainKeys(
             "internalState", "initiatorView", "businessKey", "payload", "deliveryId");
   }
+
+  /**
+   * Переживание перезапуска (#5, D07): попытка, оставшаяся в {@code SENDING}, сохраняет свой {@code
+   * deliveryId}, поэтому после перезапуска результат привязывается к заданию, а не теряется.
+   */
+  @Test
+  void unfinishedAttemptKeepsDeliveryIdAndAcceptsLateResult() {
+    Job job = newJob();
+    UUID deliveryId = UUID.randomUUID();
+    DeliveryAttempt attempt = DeliveryAttempt.create(job.getId(), deliveryId, NOW);
+    attempt.markSending();
+    attempts.save(attempt);
+
+    // Перезапуск приложения не меняет попытку: она та же и всё ещё в SENDING.
+    DeliveryAttempt resumed = exchange.latestAttempt(job.getId()).orElseThrow();
+    assertThat(resumed.getDeliveryId()).isEqualTo(deliveryId);
+    assertThat(resumed.getState()).isEqualTo(DeliveryAttempt.State.SENDING);
+
+    // Результат, пришедший после перезапуска, применяется к тому же заданию.
+    assertThat(exchange.applyResult(job.getId(), 1L, "EXECUTED", "{}"))
+        .isEqualTo(ExchangeService.ApplyOutcome.APPLIED);
+
+    Job confirmed = jobs.findById(job.getId()).orElseThrow();
+    assertThat(confirmed.isResultConfirmed()).isTrue();
+    assertThat(attempts.findTopByJobIdOrderByAttemptedAtDesc(job.getId()))
+        .map(DeliveryAttempt::getDeliveryId)
+        .contains(deliveryId);
+  }
 }
