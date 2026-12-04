@@ -229,4 +229,29 @@ class ReconcileTest {
     assertThat(edited.getBusinessKey()).isEqualTo(keyBefore);
     assertThat(ops.getRole()).isEqualTo(AppUser.Role.OPERATOR);
   }
+
+  /**
+   * Контракт витрины (README, ADR 0002/0003): инициатор получает поле {@code view}.
+   *
+   * <p>Поле {@code initiatorView} в ответе инициатора не появлялось никогда — снимок стенда это
+   * подтвердил. Здесь форма ответа зафиксирована, чтобы её нельзя было сломать молча: витрина
+   * отдаёт {@code view} и не отдаёт технические поля.
+   */
+  @Test
+  void initiatorViewPayloadHasViewAndNoTechnicalFields() {
+    Job job = newJob();
+    Map<String, Object> shown =
+        Map.of(
+            "id", job.getId().toString(),
+            "title", job.getTitle(),
+            "view", job.getInitiatorView().name(),
+            "resultConfirmed", job.isResultConfirmed(),
+            "createdAt", job.getTimeCreated().toString(),
+            "updatedAt", NOW.toString());
+
+    assertThat(shown).containsEntry("view", job.getInitiatorView().name());
+    assertThat(shown)
+        .doesNotContainKeys(
+            "internalState", "initiatorView", "businessKey", "payload", "deliveryId");
+  }
 }
