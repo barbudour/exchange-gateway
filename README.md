@@ -4,8 +4,8 @@
 локальный эмулятор, получает результат и показывает обе стороны — инициатору и
 оператору.
 
-Итоговый коммит: `7ff3b11` (`chore(sessions): rebuild agent archive with final commit hash 795e909`).
-Содержательная правка расхождений: `795e909`.
+Итоговый коммит: `a314d2cb1ddf5ac440b782dee5448cddd9fcd7fa` (`fix(archive): write session summary as ARCHIVE-README.md`).
+Содержательная правка расхождений: `795e909`; ключ инициатора в API: `644ed34`.
 
 ## Какую проблему решает
 
