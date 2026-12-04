@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: exchange-emulator
+  datasource:
+    url: jdbc:postgresql://${EMULATOR_DB_HOST:localhost}:${EMULATOR_DB_PORT:5433}/${EMULATOR_DB_NAME:emulator}
+    username: ${EMULATOR_DB_USER:exchange}
+    password: ${EMULATOR_DB_PASSWORD:exchange}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

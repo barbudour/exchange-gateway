@@ -1,0 +1,6 @@
+.git/
+.gitignore
+build/
+.gradle/
+app/build/
+emulator/build/
