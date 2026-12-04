@@ -84,7 +84,11 @@
 
 Статус: принят `docs/adr/0004-new-delivery-id-per-send.md` — он фиксирует трактовку идентификатора операции (новая попытка = новый `delivery_id`, дедупликация по `business_key`), но **не** закрывает вопрос порядка: расхождение остаётся сознательным и требующим решения владельца требований — либо D04 читается как «последнее по `accepted_seqn`», либо нужна синхронизация времени или внешняя последовательность. Переписывать ADR 0003 под код не следует.
 
-**#10, остаточная часть — очередь разбирательства.** ADR 0003 требует, чтобы расхождение попадало «в очередь разбирательства оператора». Сейчас есть только событие в истории задания и JSON ответа `reconcile`; отдельной таблицы/эндпоинта очереди расхождений нет (`OperatorController.java:211-221` отдаёт результат сверки напрямую).
+**#10 — закрыто полностью.** Очередь разбирательства реализована как производный запрос, без отдельной таблицы: `OperatorController.divergences` (`GET /api/operator/divergences`, только роль `OPERATOR`) перебирает задания и отдаёт те, где `executedByEmulator` больше числа применённых результатов. Состояние задания не меняется — очередь отражает текущую историю, а не отдельный статус, поэтому расхождение не может «застрять» в таблице при ручном исправлении данных.
+
+При отладке найден и исправлен дефект: `JobEventRepository.findByKindOrderByTimeCreatedAsc` принимал `JobEvent.Kind`, тогда как колонка `kind` хранится строкой — запрос из очереди падал с 500 (`Cannot deserialize value of type ... Kind`). Параметр теперь `String`, вызов передаёт `JobEvent.Kind.RECONCILED.name()`. Страж — `ExchangeApiTest.divergenceQueueAnswersWithoutServerError` (идёт по HTTP, а не в репозиторий).
+
+**#8 — правка содержания приведена к общему контракту.** `OperatorController.EditRequest` принимал `payload` строкой, а витрина инициатора — JSON-объектом, поэтому клиент, единообразно отправляющий `payload` объектом, получал 400 (`Cannot deserialize value of type java.lang.String from Object value`). Тип поля сменён на `Map<String, Object>`, сериализация выполняется тем же `InitiatorController.toJson`, что и при создании задания. Живой прогон: `POST /api/operator/jobs/{id}/content` → 200, `internalState: ACCEPTED`, `businessKey` неизменен, в истории `CONTENT_EDITED`. Страж — `ExchangeApiTest.contentEditAcceptsJsonPayloadAndKeepsBusinessKey` и `ExchangeApiTest.contentEditIsOperatorOnly`.
 
 ## 6. Покрытие тестами
 
@@ -100,13 +104,14 @@
 | #5 | нет теста доотправки после падения | `ReconcileTest.resendReusesDeliveryIdOfUnfinishedAttempt` |
 | #7 | `ReportController` не покрыт | `ExchangeApiTest.reportRowCarriesConfirmationFields` (поля строки отчёта), `ExchangeApiTest.reportDoesNotConfirmWithoutResult` (без результата отчёта нет) |
 | #9 | нет теста автоповтора `PERMANENT_ERROR` | `DeliveryWorkerTest.temporaryErrorIsResent`, `DeliveryWorkerTest.malformedInPermanentErrorIsNotResent` |
-| #10 | нет теста | `ReconcileTest.executedWithoutResponseIsDivergence` (проверяет событие) |
+| #10 | нет теста | `ReconcileTest.executedWithoutResponseIsDivergence` (проверяет событие), `ExchangeApiTest.divergenceQueueAnswersWithoutServerError` (HTTP-страж очереди), `ExchangeApiTest.divergenceQueueIsOperatorOnly` |
+| #8 | правка содержания не покрыта HTTP-тестом | `ExchangeApiTest.contentEditAcceptsJsonPayloadAndKeepsBusinessKey`, `ExchangeApiTest.contentEditIsOperatorOnly` |
 
 ## 7. Что не проверено
 
 - Тест независимости из ADR 0003 (остановить `app`, дать эмулятору исполнить, перезапустить) — вручную не воспроизводился.
 - Поведение при перезапуске `app` с незавершёнными `SENDING`-попытками (переиспользование `delivery_id` покрыто только модульным тестом).
-- Очередь разбирательства расхождений для оператора (отдельной таблицы/эндпоинта нет).
+- Очередь разбирательства расхождений для оператора: проверено живым запросом (`GET /api/operator/divergences` → 200, `{"count":0,"divergences":[]}`); наполнение очереди при реальном расхождении покрыто тестом `ReconcileTest.executedWithoutResponseIsDivergence`, но вручную на стенде расхождение не воспроизводилось.
 - `#3` — расхождение остаётся: см. раздел 5.
 - `./scripts/check.sh` без окружения `mise` падает на `typos` (`line 14: typos: command not found`): инструмент объявлен в `mise.toml`, но не в `PATH` оболочки. Полный прогон — только через `mise exec -- ./scripts/check.sh`.
 

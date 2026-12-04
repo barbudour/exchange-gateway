@@ -51,8 +51,15 @@ public final class JobTransitions {
     job.refreshView();
   }
 
-  public static void backToProcessAfterEdit(Job job, Instant now) {
+  /**
+   * Правка содержания: подтверждённое исполнение не откатывается, правится только новое задание.
+   */
+  public static boolean backToProcessAfterEdit(Job job, Instant now) {
+    if (job.getInternalState() == InternalState.EXECUTED) {
+      return false;
+    }
     job.moveTo(InternalState.ACCEPTED, now);
     job.refreshView();
+    return true;
   }
 }

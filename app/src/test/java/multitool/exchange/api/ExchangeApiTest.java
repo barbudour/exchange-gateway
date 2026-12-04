@@ -214,6 +214,60 @@ class ExchangeApiTest {
   }
 
   @Test
+  void divergenceQueueAnswersWithoutServerError() {
+    // Страж #10: запрос уходит по HTTP, а не напрямую в репозиторий. Без этого обращение
+    // к очереди падало на приведении параметра запроса к типу колонки kind.
+    create("ivan", "Для очереди расхождений", true);
+    var res =
+        rest.exchange(
+            "/api/operator/divergences", HttpMethod.GET, new HttpEntity<>(as("ops")), Map.class);
+    assertThat(res.getStatusCode().value()).isEqualTo(200);
+    assertThat(res.getBody()).containsKeys("divergences", "count");
+  }
+
+  @Test
+  void contentEditAcceptsJsonPayloadAndKeepsBusinessKey() {
+    var created = create("ivan", "Правка содержания", true);
+    String id = String.valueOf(created.getBody().get("id"));
+    // Витрина инициатора не отдаёт технические поля (D07) — ключ читаем из репозитория.
+    // Сравниваем UUID с UUID: getBusinessKey() не возвращает строку.
+    java.util.UUID key =
+        jobs.findById(java.util.UUID.fromString(id)).orElseThrow().getBusinessKey();
+
+    var res =
+        rest.exchange(
+            "/api/operator/jobs/" + id + "/content",
+            HttpMethod.POST,
+            new HttpEntity<>(Map.of("title", "Исправлено", "payload", Map.of("a", 2)), as("ops")),
+            Map.class);
+
+    assertThat(res.getStatusCode().value()).isEqualTo(200);
+    var job = jobs.findById(java.util.UUID.fromString(id)).orElseThrow();
+    assertThat(job.getTitle()).isEqualTo("Исправлено");
+    assertThat(job.getPayload()).contains("\"a\"");
+    assertThat(job.getBusinessKey()).isEqualTo(key);
+  }
+
+  @Test
+  void contentEditIsOperatorOnly() {
+    var created = create("ivan", "Правка не для инициатора", true);
+    String id = String.valueOf(created.getBody().get("id"));
+    var res =
+        rest.exchange(
+            "/api/operator/jobs/" + id + "/content",
+            HttpMethod.POST,
+            new HttpEntity<>(Map.of("title", "Нет"), as("ivan")),
+            Map.class);
+    assertThat(res.getStatusCode().value()).isEqualTo(403);
+  }
+
+  @Test
+  void divergenceQueueIsOperatorOnly() {
+    var res = rest.getForEntity("/api/operator/divergences", Map.class);
+    assertThat(res.getStatusCode().value()).isEqualTo(403);
+  }
+
+  @Test
   void unauthorisedRequestIsForbidden() {
     var res = rest.getForEntity("/api/initiator/jobs", Map.class);
     assertThat(res.getStatusCode().value()).isEqualTo(403);

@@ -8,6 +8,7 @@ import java.util.UUID;
 import multitool.exchange.domain.AppUser;
 import multitool.exchange.domain.DeliveryAttempt;
 import multitool.exchange.domain.InboundResult;
+import multitool.exchange.domain.InitiatorView;
 import multitool.exchange.domain.InternalState;
 import multitool.exchange.domain.Job;
 import multitool.exchange.domain.JobEvent;
@@ -63,7 +64,8 @@ class ReconcileTest {
   }
 
   private Job newJob() {
-    Job job = jobs.save(Job.create("ivan", null, "Сверка", "{}", NOW));
+    // Ключ передаётся явно: так эмулятор находит задание по тому же businessKey (ADR 0001).
+    Job job = jobs.save(Job.create("ivan", UUID.randomUUID(), "Сверка", "{}", NOW));
     events.save(JobEvent.of(job.getId(), JobEvent.Kind.CREATED, "ivan", "{}", NOW));
     return job;
   }
@@ -156,5 +158,71 @@ class ReconcileTest {
                 .count())
         .isEqualTo(1);
     assertThat(jobs.findById(job.getId()).orElseThrow().isResultConfirmed()).isTrue();
+  }
+
+  /** Правка содержания (#8): подтверждённое исполнение не откатывается. */
+  @Test
+  void editDoesNotRollBackExecuted() {
+    Job job = newJob();
+    exchange.applyResult(job.getId(), 1L, "EXECUTED", "{}");
+    Job confirmed = jobs.findById(job.getId()).orElseThrow();
+
+    boolean moved = multitool.exchange.domain.JobTransitions.backToProcessAfterEdit(confirmed, NOW);
+
+    assertThat(moved).isFalse();
+    assertThat(confirmed.getInternalState()).isEqualTo(InternalState.EXECUTED);
+    assertThat(confirmed.isResultConfirmed()).isTrue();
+  }
+
+  /** Правка содержания (#8): неисполненное задание возвращается в работу с новым содержимым. */
+  @Test
+  void editReturnsJobToProcess() {
+    Job job = newJob();
+
+    boolean moved = multitool.exchange.domain.JobTransitions.backToProcessAfterEdit(job, NOW);
+    job.applyContentEdit("Новый заголовок", "{\"v\":2}", NOW);
+
+    assertThat(moved).isTrue();
+    assertThat(job.getInternalState()).isEqualTo(InternalState.ACCEPTED);
+    assertThat(job.getTitle()).isEqualTo("Новый заголовок");
+    assertThat(job.getPayload()).isEqualTo("{\"v\":2}");
+    // Ключ задания не меняется при правке содержания (ADR 0001).
+    assertThat(job.getBusinessKey()).isNotNull();
+  }
+
+  /**
+   * #8 + declare: правка отклонённого задания возвращает его в работу и не подтверждает исполнение.
+   */
+  @Test
+  void operatorDeclarationAndContentEditStaysUnconfirmed() {
+    Job job = newJob();
+    AppUser ops = users.findById("ops").orElseThrow();
+
+    // Неудачная отправка: объявление оператора становится допустимым.
+    DeliveryAttempt failed = DeliveryAttempt.create(job.getId(), UUID.randomUUID(), NOW);
+    failed.markFailed(503, "", DeliveryAttempt.ErrorKind.TEMPORARY, NOW);
+    attempts.save(failed);
+
+    multitool.exchange.domain.JobTransitions.declareByOperator(job, NOW);
+    jobs.save(job);
+
+    Job declared = jobs.findById(job.getId()).orElseThrow();
+    assertThat(declared.getInternalState()).isEqualTo(InternalState.DECLARED_BY_OPERATOR);
+    assertThat(declared.getInitiatorView()).isEqualTo(InitiatorView.AWAITING_RESULT);
+    assertThat(declared.isResultConfirmed()).isFalse();
+
+    // Правка после объявления: задание снова в работе, подтверждения нет, ключ не меняется.
+    UUID keyBefore = declared.getBusinessKey();
+    boolean moved = multitool.exchange.domain.JobTransitions.backToProcessAfterEdit(declared, NOW);
+    declared.applyContentEdit("Исправлено", "{\"v\":3}", NOW);
+    jobs.save(declared);
+
+    Job edited = jobs.findById(job.getId()).orElseThrow();
+    assertThat(moved).isTrue();
+    assertThat(edited.getInternalState()).isEqualTo(InternalState.ACCEPTED);
+    assertThat(edited.isResultConfirmed()).isFalse();
+    assertThat(edited.getTitle()).isEqualTo("Исправлено");
+    assertThat(edited.getBusinessKey()).isEqualTo(keyBefore);
+    assertThat(ops.getRole()).isEqualTo(AppUser.Role.OPERATOR);
   }
 }

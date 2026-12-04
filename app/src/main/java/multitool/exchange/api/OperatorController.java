@@ -207,6 +207,76 @@ public class OperatorController {
             "declarations", declarations.findByJobIdOrderByTimeCreatedDesc(uuid).size()));
   }
 
+  public record EditRequest(String title, Map<String, Object> payload) {}
+
+  /** Правка содержания отклонённого задания (#8): правится только это задание, ключ не меняется. */
+  @PostMapping("/jobs/{id}/content")
+  @Transactional
+  public ResponseEntity<?> editContent(
+      @RequestHeader(value = "X-User", required = false) String user,
+      @PathVariable String id,
+      @RequestBody(required = false) EditRequest req) {
+    ResponseEntity<?> denied = requireOperator(user);
+    if (denied != null) {
+      return denied;
+    }
+    UUID uuid = parse(id);
+    if (uuid == null) {
+      return ResponseEntity.notFound().build();
+    }
+    var found = jobs.findById(uuid);
+    if (found.isEmpty()) {
+      return ResponseEntity.notFound().build();
+    }
+    Job j = found.get();
+    if (j.getInternalState() == InternalState.ACTION_REQUIRED
+        && (req == null || req.title() == null || req.title().isBlank())) {
+      return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+          .body(Map.of("error", "для правки отклонённого задания нужен заголовок"));
+    }
+    Instant now = Instant.now();
+    if (!JobTransitions.backToProcessAfterEdit(j, now)) {
+      return ResponseEntity.status(HttpStatus.CONFLICT)
+          .body(Map.of("error", "исполнение уже подтверждено"));
+    }
+    if (req != null && req.title() != null && !req.title().isBlank()) {
+      j.applyContentEdit(req.title(), InitiatorController.toJson(req.payload()), now);
+    }
+    jobs.save(j);
+    events.save(
+        JobEvent.of(
+            uuid,
+            JobEvent.Kind.CONTENT_EDITED,
+            user,
+            "{\"title\":\"" + j.getTitle().replace("\"", "\\\"") + "\"}",
+            now));
+    return ResponseEntity.ok(
+        Map.of(
+            "internalState", j.getInternalState().name(),
+            "initiatorView", j.getInitiatorView().name(),
+            "title", j.getTitle()));
+  }
+
+  /** Очередь расхождений (#10): задания, у которых сверка зафиксировала RECONCILED. */
+  @GetMapping("/divergences")
+  public ResponseEntity<?> divergences(
+      @RequestHeader(value = "X-User", required = false) String user) {
+    ResponseEntity<?> denied = requireOperator(user);
+    if (denied != null) {
+      return denied;
+    }
+    List<Map<String, Object>> rows =
+        events.findByKindOrderByTimeCreatedAsc(JobEvent.Kind.RECONCILED.name()).stream()
+            .map(
+                e ->
+                    Map.<String, Object>of(
+                        "jobId", e.getJobId().toString(),
+                        "at", e.getTimeCreated().toString(),
+                        "details", e.getDetails()))
+            .toList();
+    return ResponseEntity.ok(Map.of("divergences", rows, "count", rows.size()));
+  }
+
   @GetMapping("/jobs/{id}/reconcile")
   public ResponseEntity<?> reconcile(
       @RequestHeader(value = "X-User", required = false) String user, @PathVariable String id) {
