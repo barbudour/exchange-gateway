@@ -49,10 +49,11 @@ public class Job {
 
   protected Job() {}
 
-  public static Job create(String initiatorId, String title, String payload, Instant now) {
+  public static Job create(
+      String initiatorId, UUID businessKey, String title, String payload, Instant now) {
     Job job = new Job();
     job.id = UUID.randomUUID();
-    job.businessKey = UUID.randomUUID();
+    job.businessKey = businessKey == null ? UUID.randomUUID() : businessKey;
     job.initiatorId = initiatorId;
     job.title = title;
     job.payload = payload == null ? "{}" : payload;

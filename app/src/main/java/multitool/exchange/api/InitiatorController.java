@@ -45,7 +45,7 @@ public class InitiatorController {
   }
 
   public record CreateRequest(
-      String title, Map<String, Object> payload, Boolean confirmDuplicate) {}
+      String businessKey, String title, Map<String, Object> payload, Boolean confirmDuplicate) {}
 
   @PostMapping("/jobs")
   public ResponseEntity<?> create(
@@ -72,7 +72,15 @@ public class InitiatorController {
                     dup.get().getId().toString()));
       }
     }
-    Job job = exchange.create(r.id(), req.title(), payload);
+    UUID businessKey = null;
+    if (req.businessKey() != null && !req.businessKey().isBlank()) {
+      try {
+        businessKey = UUID.fromString(req.businessKey().trim());
+      } catch (IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(Map.of("error", "businessKey не UUID"));
+      }
+    }
+    Job job = exchange.create(r.id(), businessKey, req.title(), payload);
     exchange.send(job.getId(), r.id());
     return ResponseEntity.status(HttpStatus.CREATED).body(view(job.getId()));
   }

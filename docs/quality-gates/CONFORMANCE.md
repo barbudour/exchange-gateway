@@ -132,5 +132,7 @@
 | `LOSE_RESPONSE_AFTER_EXECUTION` + 2 повтора | журнал эмулятора `count 1`, `executedCount 1` — двойного исполнения нет; в приложении 3 попытки `ACCEPTED`; `/reconcile` → `attemptsSent: 3`, `resultsReceived: 1`, `divergence: false` (разные `delivery_id`, дедуп по `business_key` у эмулятора) |
 | `UNAVAILABLE` затем `NORMAL` + повтор | `{"outcome":"TEMPORARY"}` → `{"outcome":"ACCEPTED"}`, задание не откатывается из `EXECUTED` |
 | `POST /jobs/{id}/declare` по уже подтверждённому исполнению | `409 {"error":"исполнение уже подтверждено"}`; витрина остаётся `DONE`, отчёт относит задание к `executed`, не к `declaredNotConfirmed` |
+| Внешний `businessKey` при создании + `LOSE_RESPONSE_AFTER_EXECUTION` | ключ `56b36b3b-…` из запроса попал в задание (`GET /api/operator/jobs/{id}` → тот же `businessKey`, `internalState: EXECUTED`), в сценарий эмулятора (`GET /scenarios/{key}` → `mode: LOSE_RESPONSE_AFTER_EXECUTION`) и в его журнал (`count 1`, `executedCount 1`); результат подтянут воркером (`RESULT_APPLIED`); `/reconcile` → `attemptsSent: 2`, `resultsReceived: 1`, `divergence: false`; `/retry` → `ACCEPTED`, журнал по-прежнему `count 1` |
+| `businessKey` не UUID | `400 {"error":"businessKey не UUID"}`, задание не создаётся |
 
 Записи предыдущих попыток сохраняют пустые `responseCode`/`errorKind` в ответе `GET /api/operator/jobs/{id}` при `state=ACCEPTED` — ожидаемо для успешной отправки.

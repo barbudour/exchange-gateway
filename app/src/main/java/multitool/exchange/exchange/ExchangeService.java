@@ -44,9 +44,9 @@ public class ExchangeService {
 
   /** Создаёт задание и фиксирует его до ответа инициатору (D07). */
   @Transactional
-  public Job create(String initiatorId, String title, String payload) {
+  public Job create(String initiatorId, UUID businessKey, String title, String payload) {
     Instant now = Instant.now();
-    Job job = jobs.save(Job.create(initiatorId, title, payload, now));
+    Job job = jobs.save(Job.create(initiatorId, businessKey, title, payload, now));
     events.save(JobEvent.of(job.getId(), JobEvent.Kind.CREATED, initiatorId, "{}", now));
     return job;
   }

@@ -46,7 +46,7 @@ class DeliveryWorkerTest {
   /** TEMPORARY: поток повторяет отправку, счётчик попыток не ограничен. */
   @Test
   void temporaryErrorIsResent() {
-    Job job = Job.create("ivan", "Повтор", "{}", NOW);
+    Job job = Job.create("ivan", null, "Повтор", "{}", NOW);
     DeliveryAttempt failed = attempt(DeliveryAttempt.ErrorKind.TEMPORARY);
     when(jobs.findAll()).thenReturn(List.of(job));
     when(jobs.findById(any())).thenReturn(Optional.of(job));
@@ -60,7 +60,7 @@ class DeliveryWorkerTest {
   /** MALFORMED: постоянная ошибка не отправляется повторно сама по себе (D05). */
   @Test
   void malformedErrorIsNotResent() {
-    Job job = Job.create("ivan", "Постоянная", "{}", NOW);
+    Job job = Job.create("ivan", null, "Постоянная", "{}", NOW);
     DeliveryAttempt failed = attempt(DeliveryAttempt.ErrorKind.MALFORMED);
     when(jobs.findAll()).thenReturn(List.of(job));
     when(jobs.findById(any())).thenReturn(Optional.of(job));
@@ -77,7 +77,7 @@ class DeliveryWorkerTest {
    */
   @Test
   void malformedInPermanentErrorIsNotResent() {
-    Job job = Job.create("ivan", "Возврат", "{}", NOW);
+    Job job = Job.create("ivan", null, "Возврат", "{}", NOW);
     JobTransitions.markMalformed(job, NOW);
     DeliveryAttempt failed = attempt(DeliveryAttempt.ErrorKind.MALFORMED);
     when(jobs.findAll()).thenReturn(List.of(job));
@@ -93,7 +93,7 @@ class DeliveryWorkerTest {
   /** EXECUTED: подтверждённое исполнение не трогается. */
   @Test
   void executedJobIsNotResent() {
-    Job job = Job.create("ivan", "Готово", "{}", NOW);
+    Job job = Job.create("ivan", null, "Готово", "{}", NOW);
     JobTransitions.confirmExecution(job, NOW);
     when(jobs.findAll()).thenReturn(List.of(job));
 

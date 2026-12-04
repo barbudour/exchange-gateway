@@ -63,7 +63,7 @@ class ReconcileTest {
   }
 
   private Job newJob() {
-    Job job = jobs.save(Job.create("ivan", "Сверка", "{}", NOW));
+    Job job = jobs.save(Job.create("ivan", null, "Сверка", "{}", NOW));
     events.save(JobEvent.of(job.getId(), JobEvent.Kind.CREATED, "ivan", "{}", NOW));
     return job;
   }

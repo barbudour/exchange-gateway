@@ -184,6 +184,36 @@ class ExchangeApiTest {
   }
 
   @Test
+  void callerCanPassItsOwnBusinessKey() {
+    var key = java.util.UUID.randomUUID();
+    var body =
+        Map.of(
+            "businessKey",
+            key.toString(),
+            "title",
+            "Свой ключ",
+            "payload",
+            Map.of("k", "v"),
+            "confirmDuplicate",
+            false);
+    var res =
+        rest.exchange(
+            "/api/initiator/jobs", HttpMethod.POST, new HttpEntity<>(body, as("ivan")), Map.class);
+    assertThat(res.getStatusCode().value()).isEqualTo(201);
+    assertThat(jobs.findAll().get(0).getBusinessKey()).isEqualTo(key);
+  }
+
+  @Test
+  void malformedBusinessKeyIsRejected() {
+    var body =
+        Map.of("businessKey", "not-a-uuid", "title", "Кривой ключ", "confirmDuplicate", false);
+    var res =
+        rest.exchange(
+            "/api/initiator/jobs", HttpMethod.POST, new HttpEntity<>(body, as("ivan")), Map.class);
+    assertThat(res.getStatusCode().value()).isEqualTo(400);
+  }
+
+  @Test
   void unauthorisedRequestIsForbidden() {
     var res = rest.getForEntity("/api/initiator/jobs", Map.class);
     assertThat(res.getStatusCode().value()).isEqualTo(403);

@@ -14,7 +14,7 @@ class JobTransitionsTest {
   private static final Instant NOW = Instant.parse("2026-12-04T10:00:00Z");
 
   private static Job newJob() {
-    return Job.create("ivan", "Задание", "{}", NOW);
+    return Job.create("ivan", null, "Задание", "{}", NOW);
   }
 
   @Test
