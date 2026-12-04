@@ -18,6 +18,8 @@
 | dependency-cruiser | Нет фронта | С кодом SPA |
 | Squawk | Нет миграций Flyway | С первой миграцией |
 | `diff-cover` | Нет отчётов JaCoCo/lcov | После первых тестов |
+| Testcontainers | Не используется: docker-java в Testcontainers 1.20–1.21 шлёт API 1.32, а Docker Engine 29.x на dev-стенде требует ≥ 1.40 (`client version 1.32 is too old`). Проверено на стенде с Docker 29.6.1, JDK 23, Testcontainers 1.21.3 и docker-java 3.4.2. Интеграционные тесты работают на реальном PostgreSQL через `TEST_DB_URL` | Вернуться, когда в docker-java поднимут версию API по умолчанию или Docker откатят ниже 29 |
+| CI-тесты | Workflow вызывает только `check` (без Gradle-тестов) | Добавить job тестов с сервисом postgres после проверки на стенде |
 | StrykerJS | Дорого, нужны тесты | После стабильного набора тестов |
 | Betterleaks | Заменён gitleaks (см. ниже) | Пересмотреть при необходимости |
 | OSV-Scanner локально | Workflow есть, локально не прогонялся | Достаточно CI по расписанию |
@@ -34,3 +36,9 @@
 ## Проверено, что падает
 
 Ruff, rumdl, typos, shellcheck, hadolint, gitleaks, `agent-archive.py`, commitlint — каждому вносил нарушение, видел non-zero, откатывал. Скрипт проверки — в истории сессии.
+
+## Решение по тестовой БД (2026-12-04)
+
+Интеграционные тесты API работают на настоящем PostgreSQL, а не на H2: `app/src/test/resources/application-test.yml`, профиль `test`, параметры `TEST_DB_URL`/`TEST_DB_USER`/`TEST_DB_PASSWORD`. Локально — контейнер compose (порт 15433); в CI — сервисный контейнер postgres.
+
+Порт 5433 на машине разработчика оказался занят локальным Homebrew PostgreSQL 18; Compose использует 15433. На dev-стенде порты 8080 и 8081 заняты другими сервисами, поэтому приложение поднимается на 18080 и эмулятор на 18081.

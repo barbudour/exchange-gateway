@@ -18,8 +18,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Шов 2: HTTP API приложения на реальной БД. Внешняя система заменена заглушкой-клиентом, но
@@ -35,16 +33,11 @@ class ExchangeApiTest {
   @Autowired private JobRepository jobs;
   @Autowired private DeliveryAttemptRepository attempts;
 
-  @DynamicPropertySource
-  static void properties(DynamicPropertyRegistry registry) {
+  @org.springframework.test.context.DynamicPropertySource
+  static void dataSource(org.springframework.test.context.DynamicPropertyRegistry registry) {
     registry.add("emulator.base-url", () -> "http://localhost:9");
     registry.add("exchange.poll-delay-ms", () -> "3600000");
     registry.add("exchange.retry-delay-ms", () -> "3600000");
-    if (System.getenv("TEST_DB_URL") != null) {
-      registry.add("spring.datasource.url", () -> System.getenv("TEST_DB_URL"));
-      registry.add("spring.datasource.username", () -> System.getenv("TEST_DB_USER"));
-      registry.add("spring.datasource.password", () -> System.getenv("TEST_DB_PASSWORD"));
-    }
   }
 
   @org.springframework.boot.test.context.TestConfiguration
