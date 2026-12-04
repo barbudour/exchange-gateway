@@ -9,7 +9,7 @@
 Правка расхождений: `795e909`; ключ инициатора в API: `644ed34`; оператор: `8e8866a`;
 порядок результатов: `97231b1`; архив сессий: `a314d2c`; итог #3 и README: `3481d7c`;
 разделение 401 и 403: `6960a39`; новый README: `0b144b6`.
-Хеш архива сессий: `3a12203378cd085566890ba0c29be7b8eafc83bccf92952b4b7aecfcd8bb0e26`.
+Хеш архива сессий: `f0c53b77e203425b6f35beb036668051745a7eb12915ec03ce554c066cb80257`.
 
 ## Какую проблему решает
 
@@ -168,4 +168,4 @@ curl -s -X POST http://localhost:8081/scenarios \
 
 - Репозиторий: `git@github.com:barbudour/test-task.git`, ветка `main`.
 - Полный хеш итогового коммита: `ac940aa754a42133d8476a55f6a8ae33892a99d9`.
-- Хеш архива `agent-sessions.tar.gz` (sha256): `3a12203378cd085566890ba0c29be7b8eafc83bccf92952b4b7aecfcd8bb0e26`.
+- Хеш архива `agent-sessions.tar.gz` (sha256): `f0c53b77e203425b6f35beb036668051745a7eb12915ec03ce554c066cb80257`.
