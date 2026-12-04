@@ -125,7 +125,7 @@ curl -s -X POST http://localhost:8081/scenarios \
   свой `delivery_id` — см. [ADR 0004](docs/adr/0004-new-delivery-id-per-send.md).
 - **Заявление оператора ≠ исполнение.** Оператор может объявить результат только
   после неудачной отправки и только если исполнения не было; витрина становится
-  `AWAITING_RESULT` ([ADR 0002](docs/adr/0002-operator-declare-degrades-initiator-view.md)).
+  `AWAITING_RESULT` ([ADR 0002](docs/adr/0004-new-delivery-id-per-send.md)).
 - **Эмулятор — источник правды.** «Исполнено» определяется его `executedCount`,
   приложение не решает это за него ([ADR 0003](docs/adr/0003-emulator-source-of-truth.md)).
 - **Порядок — по времени приёма.** Применяется результат, пришедший в приложение
