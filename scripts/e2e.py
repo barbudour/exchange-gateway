@@ -70,8 +70,14 @@ def set_mode(emulator, business_key, mode):
 
 
 def create_job(app, title):
+    # Заголовок и payload уникальны на прогон: дедупликация по содержимому (окно 30 с)
+    # иначе отдаст 409 на повторном прогоне с тем же стендом.
+    unique_title = f"{title} {uuid.uuid4().hex[:8]}"
     status, raw = call(
-        "POST", f"{app}/api/initiator/jobs", {"title": title, "payload": {"kind": "e2e"}}, INITIATOR
+        "POST",
+        f"{app}/api/initiator/jobs",
+        {"title": unique_title, "payload": {"kind": "e2e", "run": uuid.uuid4().hex}},
+        INITIATOR,
     )
     if status != 201:
         raise SystemExit(f"не удалось создать задание: HTTP {status} {raw[:300]}")
@@ -101,6 +107,8 @@ def main():
     parser.add_argument("--wait", type=int, default=60)
     args = parser.parse_args()
 
+    run_tag = uuid.uuid4().hex[:8]
+
     print("== готовность стенда")
     if not check("app healthy", wait_for(f"{args.url}/actuator/health", args.wait)):
         raise SystemExit("стенд не поднят")
@@ -125,7 +133,13 @@ def main():
     status, raw = call(
         "POST",
         f"{args.url}/api/initiator/jobs",
-        {"title": "e2e потеря ответа", "businessKey": str(lost), "payload": {"kind": "e2e"}},
+        {
+            # Заголовок и payload уникальны на прогон: иначе дедупликация (окно 30 с)
+            # ответит 409 на повторном запуске сценария на том же стенде.
+            "title": f"e2e потеря ответа {run_tag}",
+            "businessKey": str(lost),
+            "payload": {"kind": "e2e", "run": run_tag},
+        },
         INITIATOR,
     )
     check("задание создано", status == 201, f"HTTP {status} {raw[:200]}")
@@ -177,7 +191,7 @@ def main():
     status, raw = call(
         "POST",
         f"{args.url}/api/initiator/jobs",
-        {"title": "e2e обычное", "payload": {"kind": "e2e"}},
+        {"title": f"e2e обычное {run_tag}", "payload": {"kind": "e2e", "run": run_tag}},
         INITIATOR,
     )
     ok_id = (json.loads(raw) if status == 201 else {}).get("id")

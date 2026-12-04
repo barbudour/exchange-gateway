@@ -11,4 +11,10 @@ public interface InboundResultRepository extends JpaRepository<InboundResult, UU
   List<InboundResult> findByJobIdOrderByAcceptedSeqnDesc(UUID jobId);
 
   Optional<InboundResult> findTopByJobIdOrderByAcceptedSeqnDesc(UUID jobId);
+
+  /** Порядок приёма: «последнее пришедшее» из D04, а не номер последовательности. */
+  Optional<InboundResult> findTopByJobIdOrderByReceivedAtDescIdDesc(UUID jobId);
+
+  Optional<InboundResult> findByJobIdAndAcceptedSeqnAndStatus(
+      UUID jobId, long acceptedSeqn, String status);
 }

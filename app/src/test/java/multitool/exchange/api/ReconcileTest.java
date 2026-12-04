@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.UUID;
 import multitool.exchange.domain.AppUser;
 import multitool.exchange.domain.DeliveryAttempt;
-import multitool.exchange.domain.InboundResult;
 import multitool.exchange.domain.InitiatorView;
 import multitool.exchange.domain.InternalState;
 import multitool.exchange.domain.Job;
@@ -83,21 +82,39 @@ class ReconcileTest {
     assertThat(report.get("divergence")).isEqualTo(false);
   }
 
-  /** Расхождение #3: результат старше уже применённого не перезаписывает состояние. */
+  /**
+   * Расхождение #3 закрыто по D04: порядок задаёт время приёма, а не accepted_seqn. Отказ,
+   * пришедший последним, — актуальный, поэтому ранее применённое исполнение снимается.
+   */
   @Test
-  void outOfOrderResultIsIgnored() {
+  void lastArrivedResultWinsEvenWithLowerSeqn() {
     Job job = newJob();
-    assertThat(exchange.applyResult(job.getId(), 5L, "EXECUTED", "{}"))
+    Instant t0 = Instant.parse("2026-01-01T00:00:00Z");
+    assertThat(exchange.applyResult(job.getId(), 5L, "EXECUTED", "{}", t0))
         .isEqualTo(ExchangeService.ApplyOutcome.APPLIED);
 
-    var outcome = exchange.applyResult(job.getId(), 4L, "REJECTED", "{}");
+    var outcome = exchange.applyResult(job.getId(), 4L, "REJECTED", "{}", t0.plusSeconds(1));
+
+    assertThat(outcome).isEqualTo(ExchangeService.ApplyOutcome.APPLIED);
+    Job reloaded = jobs.findById(job.getId()).orElseThrow();
+    assertThat(reloaded.getInternalState()).isEqualTo(InternalState.ACTION_REQUIRED);
+    assertThat(reloaded.isResultConfirmed()).isFalse();
+    assertThat(events.findByJobIdOrderByTimeCreatedAsc(job.getId()))
+        .anyMatch(e -> JobEvent.Kind.RESULT_APPLIED.name().equals(e.getKind()));
+  }
+
+  /** Повтор того же результата не переписывает состояние: он не новее записанного. */
+  @Test
+  void duplicateResultIsRecordedAsLate() {
+    Job job = newJob();
+    Instant t0 = Instant.parse("2026-01-01T00:00:00Z");
+    exchange.applyResult(job.getId(), 5L, "EXECUTED", "{}", t0);
+
+    var outcome = exchange.applyResult(job.getId(), 5L, "REJECTED", "{}", t0);
 
     assertThat(outcome).isEqualTo(ExchangeService.ApplyOutcome.LATE);
     Job reloaded = jobs.findById(job.getId()).orElseThrow();
-    assertThat(reloaded.isResultConfirmed()).isTrue();
-    assertThat(exchange.latestAttempt(job.getId())).isEmpty();
-    // Запоздавший результат не теряется молча: в истории остаётся RESULT_LATE,
-    // поэтому смена трактовки D04 возможна без изменения наблюдаемости.
+    assertThat(reloaded.getInternalState()).isEqualTo(InternalState.EXECUTED);
     assertThat(events.findByJobIdOrderByTimeCreatedAsc(job.getId()))
         .anyMatch(e -> JobEvent.Kind.RESULT_LATE.name().equals(e.getKind()));
   }
@@ -143,24 +160,18 @@ class ReconcileTest {
   }
 
   /**
-   * Результат с уже известным accepted_seqn не применяется и не дублируется в журнале: запись пары
-   * (job_id, accepted_seqn) одна — это и есть защита от повторного применения. Второй результат с
-   * большим seqn после подтверждения не откатывает EXECUTED.
+   * Повторно доставленный результат не применяется второй раз: запись одна. Иначе журнал раздувался
+   * бы повторами выборки, а состояние зависело бы от числа опросов.
    */
   @Test
-  void laterResultAfterConfirmationDoesNotRollBack() {
+  void repeatedDeliveryOfSameResultIsIgnored() {
     Job job = newJob();
     assertThat(exchange.applyResult(job.getId(), 7L, "EXECUTED", "{}"))
         .isEqualTo(ExchangeService.ApplyOutcome.APPLIED);
-    var outcome = exchange.applyResult(job.getId(), 8L, "REJECTED", "{}");
+    var outcome = exchange.applyResult(job.getId(), 7L, "EXECUTED", "{}");
 
-    assertThat(outcome).isEqualTo(ExchangeService.ApplyOutcome.LATE);
-    assertThat(results.findByJobIdOrderByAcceptedSeqnDesc(job.getId())).hasSize(2);
-    assertThat(
-            results.findByJobIdOrderByAcceptedSeqnDesc(job.getId()).stream()
-                .filter(InboundResult::isApplied)
-                .count())
-        .isEqualTo(1);
+    assertThat(outcome).isEqualTo(ExchangeService.ApplyOutcome.IGNORED);
+    assertThat(results.findByJobIdOrderByAcceptedSeqnDesc(job.getId())).hasSize(1);
     assertThat(jobs.findById(job.getId()).orElseThrow().isResultConfirmed()).isTrue();
   }
 

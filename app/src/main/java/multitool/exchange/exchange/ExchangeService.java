@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import multitool.exchange.domain.DeliveryAttempt;
 import multitool.exchange.domain.InboundResult;
 import multitool.exchange.domain.Job;
@@ -26,6 +27,12 @@ public class ExchangeService {
   private final InboundResultRepository results;
   private final EmulatorClient emulator;
   private final org.springframework.transaction.support.TransactionTemplate transactionTemplate;
+
+  /**
+   * Счётчик приёма: монотонное время получения результатов. Отдельное монотонное число нужно,
+   * потому что системные часы могут откатиться, а порядок приёма — нет.
+   */
+  private final AtomicLong incomingSeq = new AtomicLong();
 
   public ExchangeService(
       JobRepository jobs,
@@ -137,15 +144,33 @@ public class ExchangeService {
     IGNORED
   }
 
-  /** Применение результата по accepted_seqn (ADR 0003). Одна запись на результат. */
+  /**
+   * Применение результата по порядку приёма (D04: «последнее пришедшее — актуальное»). Одна запись
+   * на результат; accepted_seqn сохраняется для трассировки, порядок по нему не строится, потому
+   * что общий с эмулятором счётчик приёма контрактом не объявлен (ADR 0005).
+   */
   @Transactional
   public ApplyOutcome applyResult(UUID jobId, long acceptedSeqn, String status, String body) {
-    Job job = jobs.findById(jobId).orElseThrow();
-    Optional<InboundResult> previous = results.findTopByJobIdOrderByAcceptedSeqnDesc(jobId);
-    Instant now = Instant.now();
-    InboundResult incoming = InboundResult.of(jobId, null, acceptedSeqn, status, body, now);
+    return applyResult(jobId, acceptedSeqn, status, body, Instant.now());
+  }
 
-    if (previous.isPresent() && incoming.getAcceptedSeqn() <= previous.get().getAcceptedSeqn()) {
+  @Transactional
+  public ApplyOutcome applyResult(
+      UUID jobId, long acceptedSeqn, String status, String body, Instant receivedAt) {
+    Job job = jobs.findById(jobId).orElseThrow();
+    Instant now = Instant.now();
+    if (results.findByJobIdAndAcceptedSeqnAndStatus(jobId, acceptedSeqn, status).isPresent()) {
+      // Тот же результат уже записан: эмулятор отдаёт его повторно после обрыва приёма.
+      return ApplyOutcome.IGNORED;
+    }
+    Optional<InboundResult> last = results.findTopByJobIdOrderByReceivedAtDescIdDesc(jobId);
+    InboundResult incoming = InboundResult.of(jobId, null, acceptedSeqn, status, body, receivedAt);
+
+    if (last.isPresent()
+        && (!receivedAt.isAfter(last.get().getReceivedAt())
+            || (receivedAt.equals(last.get().getReceivedAt())
+                && acceptedSeqn <= last.get().getAcceptedSeqn()))) {
+      // Пришло не позже уже записанного: перезаписи нет, но приход остаётся в applied_result.
       incoming.markLate();
       results.save(incoming);
       events.save(
@@ -153,25 +178,17 @@ public class ExchangeService {
               jobId,
               JobEvent.Kind.RESULT_LATE,
               "system",
-              "{\"acceptedSeqn\":" + acceptedSeqn + "}",
+              "{\"acceptedSeqn\":" + acceptedSeqn + ",\"reason\":\"не новее применённого\"}",
               now));
       return ApplyOutcome.LATE;
     }
-    if (job.isResultConfirmed()) {
-      incoming.markLate();
-      results.save(incoming);
-      events.save(
-          JobEvent.of(
-              jobId,
-              JobEvent.Kind.RESULT_LATE,
-              "system",
-              "{\"reason\":\"после подтверждения\"}",
-              now));
-      return ApplyOutcome.LATE;
-    }
+
     incoming.markApplied();
     results.save(incoming);
     if ("REJECTED".equals(status)) {
+      // Последнее слово за отказом: если ранее было применено исполнение, оно снимается, иначе
+      // подтверждение противоречило бы самому свежему результату (D04).
+      JobTransitions.withdrawExecution(job, now);
       JobTransitions.markContentRejected(job, now);
     } else {
       JobTransitions.confirmExecution(job, now);
@@ -181,17 +198,18 @@ public class ExchangeService {
             jobId,
             JobEvent.Kind.RESULT_APPLIED,
             "system",
-            "{\"acceptedSeqn\":" + acceptedSeqn + "}",
+            "{\"acceptedSeqn\":" + acceptedSeqn + ",\"status\":\"" + status + "\"}",
             now));
     return ApplyOutcome.APPLIED;
   }
 
   /**
-   * Забирает результаты из эмулятора и применяет их по accepted_seqn. Каждый результат идёт
-   * отдельной транзакцией: сбой одного не роняет пакет.
+   * Забирает результаты из эмулятора и применяет их в порядке выборки: последний пришёл — он и
+   * актуален (D04). Каждый результат идёт отдельной транзакцией: сбой одного не роняет пакет.
    */
   public int ingestResults() {
     int applied = 0;
+    Instant now = Instant.now();
     for (var item : emulator.pullResults()) {
       try {
         UUID businessKey = UUID.fromString(String.valueOf(item.get("businessKey")));
@@ -201,8 +219,14 @@ public class ExchangeService {
         if (job.isEmpty()) {
           continue;
         }
-        if (transactionTemplate.execute(tx -> applyResult(job.get().getId(), seqn, status, "{}"))
-            == ApplyOutcome.APPLIED) {
+        // Порядок выборки задаёт время приёма монотонно: результат с тем же действием времени
+        // сравнивается по accepted_seqn, поэтому «последнее в пакете» и есть последнее пришедшее.
+        long order = incomingSeq.incrementAndGet();
+        Instant receivedAt = now.plusNanos(order);
+        if (transactionTemplate.execute(
+            tx ->
+                applyResult(job.get().getId(), seqn, status, "{}", receivedAt)
+                    == ApplyOutcome.APPLIED)) {
           applied++;
         }
       } catch (RuntimeException e) {

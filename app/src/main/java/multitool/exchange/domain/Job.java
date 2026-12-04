@@ -123,6 +123,10 @@ public class Job {
     this.resultConfirmed = true;
   }
 
+  void clearResultConfirmed() {
+    this.resultConfirmed = false;
+  }
+
   public void applyContentEdit(String title, String payload, Instant now) {
     this.title = title;
     this.payload = payload == null ? "{}" : payload;

@@ -47,7 +47,7 @@
 | Журнал отдаётся через API, основное приложение только читает | `docs/adr/0003-emulator-source-of-truth.md:15` | `emulator/src/main/java/multitool/emulator/api/ExecutionController.java:123-146` (`GET /executions`), клиент `app/src/main/java/multitool/exchange/exchange/EmulatorClient.java:68` | соответствует |
 | Сверка сравнивает три числа по `business_key` | `docs/adr/0003-emulator-source-of-truth.md:17` | `emulator/src/main/java/multitool/emulator/api/ExecutionController.java:132-143` отдаёт `executedCount` (записи в состоянии `EXECUTED`); `app/src/main/java/multitool/exchange/exchange/ExchangeService.java:224-226` читает именно его (fallback `-1`) | **исправлено #1** |
 | Расхождение не исправляется автоматически, но остаётся след | `docs/adr/0003-emulator-source-of-truth.md:17` | `app/src/main/java/multitool/exchange/exchange/ExchangeService.java:229-238` — состояние задания не меняется, при `divergence` пишется событие `RECONCILED` с обоими числами | **исправлено #10** |
-| Порядок применения результатов — по `accepted_seqn` | `docs/adr/0003-emulator-source-of-truth.md:19` | `app/src/main/java/multitool/exchange/exchange/ExchangeService.java:140` (`incoming.getAcceptedSeqn() <= previous…`), уникальный индекс `app/src/main/resources/db/migration/V1__initial.sql:71` | соответствует ADR 0003, **расхождение #3** относительно D04 |
+| Порядок применения результатов — по последнему пришедшему (D04) | `docs/adr/0005-received-order-and-rejected-precedence.md` | `app/src/main/java/multitool/exchange/exchange/ExchangeService.java` (`received_at` + `incomingSeq`), `app/src/main/resources/db/migration/V3__inbound_result_seq_not_unique.sql` | **исправлено #3** (ADR 0003 в части порядка замещён) |
 | Сценарии репродуцируются состоянием эмулятора, а не флагами приложения | `docs/adr/0003-emulator-source-of-truth.md:24` | `emulator/src/main/java/multitool/emulator/api/ExecutionController.java:61-67`, `:81`, `:94` (`NORMAL/UNAVAILABLE/DELAY/CONTENT_REJECT/LOSE_RESPONSE_AFTER_EXECUTION`) | соответствует |
 | Тест независимости: журнал эмулятора при остановленном `app` | `docs/adr/0003-emulator-source-of-truth.md:25` | автоматизированного теста нет; вручную в этом аудите не воспроизводился | не проверено |
 
@@ -58,7 +58,7 @@
 | D01 | Понятно, требуется ли действие инициатора; двойное нажатие не создаёт дубль молча | `app/src/main/java/multitool/exchange/api/InitiatorController.java:63-73` (окно 30 c, `confirmDuplicate`), `:128-136` (витрина) | соответствует |
 | D02 | «Выполнено» по факту получения; в отчёт — только реальный результат | витрина: `app/src/main/java/multitool/exchange/domain/Views.java:14-16`; отчёт: `app/src/main/java/multitool/exchange/api/ReportController.java:39` (только `EXECUTED`) | соответствует |
 | D03 | Получение ≠ исполнение; ответ может потеряться после исполнения; повтор не исполняет дважды | `emulator/src/main/java/multitool/emulator/api/ExecutionController.java:71-78` (дедуп по `business_key`), `:94-97` (`LOSE_RESPONSE_AFTER_EXECUTION` → 504 после записи исполнения) | соответствует |
-| D04 | Новый идентификатор на каждый повтор; последнее пришедшее — актуальное | `app/src/main/java/multitool/exchange/exchange/ExchangeService.java:84-91` (новый `delivery_id` на новую попытку, прежний у незавершённой), `:140` (порядок по `accepted_seqn`, не по времени) | **расхождение #3** (порядок — ADR 0004) |
+| D04 | Новый идентификатор на каждый повтор; последнее пришедшее — актуальное | `app/src/main/java/multitool/exchange/exchange/ExchangeService.java:84-91` (новый `delivery_id` на новую попытку, прежний у незавершённой), `applyResult` (порядок по `received_at`, отказ снимает подтверждение) | **исправлено #3** (ADR 0005) |
 | D05 | Автоповтор временных ошибок без лимита; ручной повтор; понятная история; разбор неразбираемого и отказ по содержанию | `app/src/main/java/multitool/exchange/outbox/DeliveryWorker.java:29-53`, `app/src/main/java/multitool/exchange/api/OperatorController.java:152-166` (retry), `app/src/main/java/multitool/exchange/exchange/ExchangeService.java:104-124` (`422`→`ACTION_REQUIRED`, прочее→`PERMANENT_ERROR`), история `app/src/main/java/multitool/exchange/api/InitiatorController.java:112-146` | соответствует |
 | D06 | Одна кнопка «Считать выполненным»; внутреннее состояние честное; действия объяснимы | `app/src/main/java/multitool/exchange/api/OperatorController.java:171-209`, `JobTransitions.declareByOperator`, `app/src/main/resources/db/migration/V1__initial.sql:72-82` | соответствует по состоянию; витрина — см. #2 |
 | D07 | Задание не теряется при недоступности и перезапуске; сопоставление двух систем; роли не смешиваются | `app/src/main/resources/db/migration/V1__initial.sql:3-22` (персистентность), `app/src/main/java/multitool/exchange/api/OperatorController.java:211-221` (`reconcile`), `Roles`/`requireOperator` и `app/src/main/java/multitool/exchange/api/InitiatorController.java:69-75` | соответствует; поведение при рестарте в этом аудите не воспроизводилось |
@@ -78,13 +78,24 @@
 | #9 | задание из `PERMANENT_ERROR` не попадало в автоповтор даже при временной ошибке | `PERMANENT_ERROR` добавлен в выборку, отправка только при `errorKind = TEMPORARY` (`MALFORMED` не повторяется автоматически) | `app/src/main/java/multitool/exchange/outbox/DeliveryWorker.java:29-53` |
 | #10 | `RECONCILED` объявлен, но не писался | при `divergence` пишется событие с обоими числами, состояние задания не меняется | `app/src/main/java/multitool/exchange/exchange/ExchangeService.java:229-238` |
 
-### Осталось открытым
+### Закрытые разборы (ранее открытые)
 
-**#3 — порядок результатов расходится с буквальным D04.** `input_data/04-system-integration.md:29`: «Последнее пришедшее сообщение всегда должно считаться актуальным, даже если оно создано раньше уже обработанного». ADR 0003 (`:19`) сознательно выбрал обратное: порядок только по `accepted_seqn`, потому что часы не синхронизированы. Код следует ADR (`app/src/main/java/multitool/exchange/exchange/ExchangeService.java:140`), то есть формально нарушает D04.
+**#3 — закрыто: порядок задаёт время приёма, а не `accepted_seqn`.** `input_data/04-system-integration.md:29`: «Последнее пришедшее сообщение всегда должно считаться актуальным, даже если оно создано раньше уже обработанного» и «последний отказ приоритетнее предыдущего исполнения». Прежнее решение (ADR 0003) строило порядок по `accepted_seqn` эмулятора, то есть по счётчику источника, а не по факту прихода в наше приложение, — это и было расхождением.
 
-Статус: принят `docs/adr/0004-new-delivery-id-per-send.md` — он фиксирует трактовку идентификатора операции (новая попытка = новый `delivery_id`, дедупликация по `business_key`), но **не** закрывает вопрос порядка: расхождение остаётся сознательным и требующим решения владельца требований — либо D04 читается как «последнее по `accepted_seqn`», либо нужна синхронизация времени или внешняя последовательность. Переписывать ADR 0003 под код не следует.
+Заменяющая трактовка — `docs/adr/0005-received-order-and-rejected-precedence.md` (ADR 0003 в части порядка не переписан, а явно замещён; роль эмулятора как источника правды и сверка по трём числам не меняются).
 
-**Проверка «не просто задокументировано».** Порядок по `accepted_seqn` не отключает защиту от повторов: результат с меньшим `accepted_seqn` не применяется, но и не теряется молча — `ExchangeService.applyResult` возвращает `LATE` и пишет событие `RESULT_LATE`, что видно в истории задания. То есть при расхождении трактовок D04 оператор видит факт прихода запоздавшего результата, а не тишину. Страж — `ReconcileTest.outOfOrderResultIsIgnored` (значение не применено) — дополнен: проверяется наличие `RESULT_LATE` в истории. Решение о смене трактовки остаётся за владельцем требований и меняет только сравнение в `ExchangeService.applyResult`, без миграций.
+Реализация:
+
+- порядок — `received_at` в момент приёма: применяется результат, чей `received_at` позже уже записанного (`app/src/main/java/multitool/exchange/exchange/ExchangeService.java`, `findTopByJobIdOrderByReceivedAtDescIdDesc`);
+- монотонность приёма — общий `AtomicLong incomingSeq` и `receivedAt = now.plusNanos(order)` в `ingestResults`, поэтому порядок не зависит от разрешения и откатов системных часов;
+- `accepted_seqn` сохранён в записи результата, но порядок по нему не строится — он трассировочный;
+- поздний приход не теряется молча: пишется `RESULT_LATE`, исход `LATE`, состояние задание не меняет;
+- пришедший последним отказ снимает ранее подтверждённое исполнение: `JobTransitions.withdrawExecution` (`EXECUTED → IN_PROCESS`, `resultConfirmed = false`, витрина пересчитывается), событие `RESULT_APPLIED` пишет `status`;
+- повторная доставка того же результата отсекается прикладным правилом (`findByJobIdAndAcceptedSeqnAndStatus` → исход `IGNORED`), а не ограничением БД.
+
+Миграция `app/src/main/resources/db/migration/V3__inbound_result_seq_not_unique.sql` ослабляет `inbound_result_seq_idx` до обычного индекса: повтор обязан быть записываемым событием, а не ошибкой базы. `V1__initial.sql` не правился — Flyway отвергает изменение контрольной суммы уже применённой миграции (`FlywayValidateException`), это проверено падением контекста тестов.
+
+Стражи: `ReconcileTest.lastArrivedResultWinsEvenWithLowerSeqn` (отказ с меньшим `accepted_seqn`, пришедший позже, снимает подтверждение), `ReconcileTest.duplicateResultIsRecordedAsLate`, `ReconcileTest.repeatedDeliveryOfSameResultIsIgnored` (одна запись, исход `IGNORED`).
 
 **#10 — закрыто полностью.** Очередь разбирательства реализована как производный запрос, без отдельной таблицы: `OperatorController.divergences` (`GET /api/operator/divergences`, только роль `OPERATOR`) перебирает задания и отдаёт те, где `executedByEmulator` больше числа применённых результатов. Состояние задания не меняется — очередь отражает текущую историю, а не отдельный статус, поэтому расхождение не может «застрять» в таблице при ручном исправлении данных.
 
@@ -101,7 +112,7 @@
 | --- | --- | --- |
 | #1 | `ExchangeApiTest.reportContainsOnlyConfirmedExecution` — проверяет пустой отчёт, эмулятор не задействован | `ReconcileTest.executedWithoutResponseIsDivergence` — журнал недоступен → `executedByEmulator = -1`, `divergence = false` (`-1` значит «не прочитано», а не «ноль исполнений») |
 | #2 | `JobTransitionsTest.operatorDeclarationIsNotExecution` — проверял `internal_state`, не витрину | тот же тест дополнен проверкой `InitiatorView.AWAITING_RESULT` и `resultConfirmed = false` |
-| #3 | нет теста порядка результатов | `ReconcileTest.outOfOrderResultIsIgnored` — результат с меньшим `accepted_seqn` не применяется |
+| #3 | нет теста порядка результатов | `ReconcileTest.lastArrivedResultWinsEvenWithLowerSeqn`, `ReconcileTest.duplicateResultIsRecordedAsLate`, `ReconcileTest.repeatedDeliveryOfSameResultIsIgnored` |
 | #4 | `JobTransitionsTest.newJobIsSendingForInitiator` фиксировал старое поведение | переименован в `acceptedIsDoneForInitiatorOnceReceived`: `ACCEPTED` → `DONE`, `resultConfirmed = false` |
 | #5 | нет теста доотправки после падения | `ReconcileTest.resendReusesDeliveryIdOfUnfinishedAttempt` |
 | #7 | `ReportController` не покрыт | `ExchangeApiTest.reportRowCarriesConfirmationFields` (поля строки отчёта), `ExchangeApiTest.reportDoesNotConfirmWithoutResult` (без результата отчёта нет) |
@@ -114,7 +125,6 @@
 - Тест независимости из ADR 0003 (остановить `app`, дать эмулятору исполнить, перезапустить) — вручную не воспроизводился.
 - Поведение при перезапуске `app` с незавершёнными `SENDING`-попытками: сам перезапуск процесса на стенде не воспроизводился, но его последствия проверены тестом — `ReconcileTest.unfinishedAttemptKeepsDeliveryIdAndAcceptsLateResult` (попытка остаётся в `SENDING` с тем же `deliveryId`, результат применяется к заданию).
 - Очередь разбирательства расхождений для оператора: проверено живым запросом (`GET /api/operator/divergences` → 200, `{"count":0,"divergences":[]}`); наполнение очереди при реальном расхождении покрыто тестом `ReconcileTest.executedWithoutResponseIsDivergence`, но вручную на стенде расхождение не воспроизводилось.
-- `#3` — расхождение остаётся: см. раздел 5.
 - `./scripts/check.sh` без окружения `mise` падает на `typos` (`line 14: typos: command not found`): инструмент объявлен в `mise.toml`, но не в `PATH` оболочки. Полный прогон — только через `mise exec -- ./scripts/check.sh`.
 
 ## 8. Итоговая проверка

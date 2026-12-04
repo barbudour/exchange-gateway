@@ -42,6 +42,18 @@ public final class JobTransitions {
     job.refreshView();
   }
 
+  /**
+   * Отмена подтверждения пришедшим позже отказом (D04: «последнее пришедшее считается актуальным»).
+   * Без неё подтверждение противоречило бы самому свежему результату.
+   */
+  public static void withdrawExecution(Job job, Instant now) {
+    job.clearResultConfirmed();
+    if (job.getInternalState() == InternalState.EXECUTED) {
+      job.moveTo(InternalState.IN_PROCESS, now);
+      job.refreshView();
+    }
+  }
+
   /** Заявление оператора: не исполнение; уже подтверждённое не понижается. */
   public static void declareByOperator(Job job, Instant now) {
     if (job.getInternalState() == InternalState.EXECUTED) {
