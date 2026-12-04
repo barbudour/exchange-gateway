@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:15433/exchange_test}
+    username: ${TEST_DB_USER:exchange}
+    password: ${TEST_DB_PASSWORD:exchange}

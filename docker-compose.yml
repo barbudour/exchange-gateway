@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: exchange
       POSTGRES_DB: exchange
     ports:
-      - "5433:5432"
+      - "15433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/db/init:/docker-entrypoint-initdb.d:ro
