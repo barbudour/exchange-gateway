@@ -8,7 +8,7 @@
   - questions.jsonl     — вопросы-ответы пользователя (вмешательства человека)
   - team.jsonl          — операции Ultra-команды (поручения, результаты, состояния)
   - stats.json          — токены, стоимость и время по сессиям проекта
-  - README.md           — как читать архив
+  - ARCHIVE-README.md   — как читать архив
 Использование: python3 scripts/agent-archive.py --project /path/to/project --out ./agent-sessions
 """
 
@@ -20,6 +20,7 @@ import sys
 from datetime import UTC, datetime
 
 DEFAULT_DB = os.path.expanduser("~/.local/share/gigatool/opencode.db")
+SUMMARY_NAME = "ARCHIVE-README.md"
 
 
 def iso(ms):
@@ -414,7 +415,7 @@ def main():
             indent=2,
         )
 
-    with open(os.path.join(out, "README.md"), "w") as fh:
+    with open(os.path.join(out, SUMMARY_NAME), "w") as fh:
         fh.write(build_summary(sessions, questions_all, team_ops))
 
     print(f"Архив собран: {out}")
