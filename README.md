@@ -169,5 +169,5 @@ curl -s -X POST http://localhost:8081/scenarios \
 пользователю и статистика — внутри; инструкция чтения в `ARCHIVE-README.md` архива.
 
 - Репозиторий: `git@github.com:barbudour/test-task.git`, ветка `main`.
-- Полный хеш итогового коммита: `ac940aa754a42133d8476a55f6a8ae33892a99d9`.
+- Полный хеш итогового коммита: `f787a4a354fb9948468bd1e2e81c5e649ac2734c`.
 - Хеш архива `agent-sessions.tar.gz` (sha256): `f0c53b77e203425b6f35beb036668051745a7eb12915ec03ce554c066cb80257`.
