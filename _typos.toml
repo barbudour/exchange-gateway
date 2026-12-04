@@ -1,0 +1,4 @@
+[files]
+extend-exclude = ["agent-sessions.tar.gz", "*.tar.gz", "*.zip"]
+
+[default.extend-words]

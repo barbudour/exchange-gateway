@@ -1,0 +1,6 @@
+max_concurrency = 8
+timeout = 20
+exclude = [
+  "^https?://localhost",
+  "^https?://127\\.0\\.0\\.1",
+]

@@ -1,0 +1,21 @@
+minVersion = "8.0.0"
+
+title = "MultiTool: правила поиска секретов"
+
+[[rules]]
+id = "aws-access-key"
+description = "AWS Access Key ID"
+regex = 'AKIA[0-9A-Z]{16}'
+keywords = ["AKIA"]
+
+[[rules]]
+id = "github-token"
+description = "GitHub personal access token"
+regex = 'gh[pousr]_[A-Za-z0-9]{36,}'
+keywords = ["ghp_", "gho_", "ghu_", "ghs_", "ghr_"]
+
+[[rules]]
+id = "private-key"
+description = "PEM private key"
+regex = '-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----'
+keywords = ["PRIVATE KEY"]

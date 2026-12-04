@@ -11,13 +11,13 @@
   - README.md           — как читать архив
 Использование: python3 scripts/agent-archive.py --project /path/to/project --out ./agent-sessions
 """
+
 import argparse
 import json
 import os
-import shutil
 import sqlite3
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 DEFAULT_DB = os.path.expanduser("~/.local/share/gigatool/opencode.db")
 
@@ -25,7 +25,7 @@ DEFAULT_DB = os.path.expanduser("~/.local/share/gigatool/opencode.db")
 def iso(ms):
     if ms is None:
         return None
-    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat()
+    return datetime.fromtimestamp(ms / 1000, tz=UTC).isoformat()
 
 
 def open_db(path):
@@ -44,11 +44,20 @@ def load_json(raw):
 
 def scrub(obj):
     """Мягкая очистка: убираем известные ключи с секретами."""
-    secret_keys = {"authorization", "cookie", "set-cookie", "api_key", "apikey",
-                   "access_token", "refresh_token", "password", "secret", "token"}
+    secret_keys = {
+        "authorization",
+        "cookie",
+        "set-cookie",
+        "api_key",
+        "apikey",
+        "access_token",
+        "refresh_token",
+        "password",
+        "secret",
+        "token",
+    }
     if isinstance(obj, dict):
-        return {k: ("[REDACTED]" if k.lower() in secret_keys else scrub(v))
-                for k, v in obj.items()}
+        return {k: ("[REDACTED]" if k.lower() in secret_keys else scrub(v)) for k, v in obj.items()}
     if isinstance(obj, list):
         return [scrub(v) for v in obj]
     return obj
@@ -83,15 +92,22 @@ def session_cost_tokens(con, sid):
         tcread += (tok.get("cache") or {}).get("read", 0) or 0
         tcwrite += (tok.get("cache") or {}).get("write", 0) or 0
         cost += float(d.get("cost") or 0)
-    return {"tokens_input": tin, "tokens_output": tout, "tokens_reasoning": treason,
-            "tokens_cache_read": tcread, "tokens_cache_write": tcwrite,
-            "cost": round(cost, 6), "currency": "USD (по данным провайдера)",
-            "source": "message(assistant) — штатные метрики MultiTool"}
+    return {
+        "tokens_input": tin,
+        "tokens_output": tout,
+        "tokens_reasoning": treason,
+        "tokens_cache_read": tcread,
+        "tokens_cache_write": tcwrite,
+        "cost": round(cost, 6),
+        "currency": "USD (по данным провайдера)",
+        "source": "message(assistant) — штатные метрики MultiTool",
+    }
 
 
 def models_used(con, sid):
     rows = con.execute(
-        "SELECT DISTINCT json_extract(data,'$.modelID') AS m, json_extract(data,'$.providerID') AS p "
+        "SELECT DISTINCT json_extract(data,'$.modelID') AS m, "
+        "json_extract(data,'$.providerID') AS p "
         "FROM message WHERE session_id = ? AND json_extract(data,'$.modelID') IS NOT NULL",
         (sid,),
     ).fetchall()
@@ -107,7 +123,8 @@ def transcript(con, sid):
     for m in msgs:
         mdata = load_json(m["data"]) or {}
         parts = con.execute(
-            "SELECT id, time_created, data FROM part WHERE message_id = ? ORDER BY time_created, id",
+            "SELECT id, time_created, data FROM part "
+            "WHERE message_id = ? ORDER BY time_created, id",
             (m["id"],),
         ).fetchall()
         pout = []
@@ -134,15 +151,17 @@ def transcript(con, sid):
             else:
                 entry.update({k: scrub(v) for k, v in pd.items() if k != "type"})
             pout.append(entry)
-        out.append({
-            "message_id": m["id"],
-            "time": iso(m["time_created"]),
-            "role": mdata.get("role"),
-            "agent": mdata.get("agent"),
-            "model": mdata.get("modelID"),
-            "cost": mdata.get("cost"),
-            "parts": pout,
-        })
+        out.append(
+            {
+                "message_id": m["id"],
+                "time": iso(m["time_created"]),
+                "role": mdata.get("role"),
+                "agent": mdata.get("agent"),
+                "model": mdata.get("modelID"),
+                "cost": mdata.get("cost"),
+                "parts": pout,
+            }
+        )
     return out
 
 
@@ -153,15 +172,17 @@ def collect_questions(con):
     ).fetchall()
     out = []
     for r in rows:
-        out.append({
-            "id": r["id"],
-            "session_id": r["session_id"],
-            "status": r["status"],
-            "request": load_json(r["request"]),
-            "answers": load_json(r["answers"]),
-            "time_created": iso(r["time_created"]),
-            "time_updated": iso(r["time_updated"]),
-        })
+        out.append(
+            {
+                "id": r["id"],
+                "session_id": r["session_id"],
+                "status": r["status"],
+                "request": load_json(r["request"]),
+                "answers": load_json(r["answers"]),
+                "time_created": iso(r["time_created"]),
+                "time_updated": iso(r["time_updated"]),
+            }
+        )
     return out
 
 
@@ -180,12 +201,19 @@ def collect_team(con, session_ids):
             ORDER BY op.time_created""",
         session_ids,
     ).fetchall()
-    return [{
-        "id": r["id"], "root_id": r["root_id"], "kind": r["kind"],
-        "state": r["state"], "revision": r["revision"],
-        "data": scrub(load_json(r["data"])),
-        "time_created": iso(r["time_created"]), "time_updated": iso(r["time_updated"]),
-    } for r in rows]
+    return [
+        {
+            "id": r["id"],
+            "root_id": r["root_id"],
+            "kind": r["kind"],
+            "state": r["state"],
+            "revision": r["revision"],
+            "data": scrub(load_json(r["data"])),
+            "time_created": iso(r["time_created"]),
+            "time_updated": iso(r["time_updated"]),
+        }
+        for r in rows
+    ]
 
 
 def collect_runs(con, session_ids):
@@ -199,24 +227,27 @@ def collect_runs(con, session_ids):
             FROM ultra_team_run WHERE root_id IN ({q}) ORDER BY time_created""",
         session_ids,
     ).fetchall()
-    return [{
-        "id": r["id"], "root_id": r["root_id"], "objective_id": r["objective_id"],
-        "state": r["state"], "close_reason": r["close_reason"],
-        "summary": r["summary"],
-        "preferred_model": load_json(r["preferred_model"]),
-        "effective_model": load_json(r["effective_model"]),
-        "fallback_reason": r["fallback_reason"],
-        "time_created": iso(r["time_created"]), "time_updated": iso(r["time_updated"]),
-    } for r in rows]
+    return [
+        {
+            "id": r["id"],
+            "root_id": r["root_id"],
+            "objective_id": r["objective_id"],
+            "state": r["state"],
+            "close_reason": r["close_reason"],
+            "summary": r["summary"],
+            "preferred_model": load_json(r["preferred_model"]),
+            "effective_model": load_json(r["effective_model"]),
+            "fallback_reason": r["fallback_reason"],
+            "time_created": iso(r["time_created"]),
+            "time_updated": iso(r["time_updated"]),
+        }
+        for r in rows
+    ]
 
 
 def build_summary(sessions, questions, team_ops):
-    parent = {s["id"]: s["parent_id"] for s in sessions}
     roots = [s for s in sessions if not s["parent_id"]]
     children = [s for s in sessions if s["parent_id"]]
-    q_by_session = {}
-    for q in questions:
-        q_by_session.setdefault(q["session_id"], []).append(q)
     lines = [
         "# Архив агентских сессий — как читать",
         "",
@@ -229,19 +260,23 @@ def build_summary(sessions, questions, team_ops):
         f"- Операций командного режима: {len(team_ops)} (`team.jsonl`).",
         "",
         "## Файлы",
-        "- `sessions.json` — реестр: id, родитель, инструмент/версия, модель, время, задача, исход, коммиты.",
-        "- `transcripts/<id>.jsonl` — по сообщению на строку: роль, время, вызовы инструментов и результаты.",
+        "- `sessions.json` — реестр: id, родитель, инструмент/версия, модель, "
+        "время, задача, исход, коммиты.",
+        "- `transcripts/<id>.jsonl` — по сообщению на строку: роль, время, "
+        "вызовы инструментов и результаты.",
         "- `questions.jsonl` — вопросы и ответы (вмешательства человека).",
         "- `team.jsonl` — поручения консультанту и участникам, их результаты и состояния.",
         "- `runs.jsonl` — циклы задачи: цель, состояние, причина закрытия, фактическая модель.",
-        "- `stats.json` — токены, стоимость, длительность по сессиям; календарная длительность и сумма активных сессий различаются.",
+        "- `stats.json` — токены, стоимость, длительность по сессиям; "
+        "календарная длительность и сумма активных сессий различаются.",
         "",
         "## Ограничения",
         "- Штатной команды `opencode export` для этой сборки недостаточно: бинарь "
         "`opencode` читает другую базу. Поэтому реестр строится прямым чтением SQLite.",
         "- Стоимость берётся из шагов модели; если часть шагов шла на локальной модели, "
         "стоимость может быть 0 — это ограничение провайдера, не подмена.",
-        "- Время указано в UTC; календарная длительность считается по первому старту и последнему обновлению.",
+        "- Время указано в UTC; календарная длительность считается по первому "
+        "старту и последнему обновлению.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -255,7 +290,9 @@ def find_session_by_title(con, project, needle):
 
 
 def find_earliest_message(con, sid):
-    row = con.execute("SELECT MIN(time_created) AS t FROM message WHERE session_id = ?", (sid,)).fetchone()
+    row = con.execute(
+        "SELECT MIN(time_created) AS t FROM message WHERE session_id = ?", (sid,)
+    ).fetchone()
     return row["t"] if row else None
 
 
@@ -264,8 +301,11 @@ def main():
     ap.add_argument("--project", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--db", default=DEFAULT_DB)
-    ap.add_argument("--commits", default=None,
-                    help="JSON-файл вида {session_id: [sha, ...]} для привязки к коммитам")
+    ap.add_argument(
+        "--commits",
+        default=None,
+        help="JSON-файл вида {session_id: [sha, ...]} для привязки к коммитам",
+    )
     args = ap.parse_args()
 
     project = os.path.abspath(args.project)
@@ -298,22 +338,24 @@ def main():
         st["messages"] = len(tr)
         st["models"] = models_used(con, sid)
         stats[sid] = st
-        registry.append({
-            "session_id": sid,
-            "parent_session_id": s["parent_id"],
-            "role": "root" if not s["parent_id"] else "child",
-            "title": s["title"],
-            "task": s["goal"] or s["title"],
-            "harness": s["harness"],
-            "directory": s["directory"],
-            "time_started": iso(s["time_created"]),
-            "time_ended": iso(s["time_updated"]),
-            "archived": bool(s["time_archived"]),
-            "outcome": "completed" if (s["time_archived"] or s["time_updated"]) else "unknown",
-            "commits": commits.get(sid, []),
-            "transcript": f"transcripts/{sid}.jsonl",
-            "sanitized": "authorization/cookie/token/password keys redacted; reasoning omitted",
-        })
+        registry.append(
+            {
+                "session_id": sid,
+                "parent_session_id": s["parent_id"],
+                "role": "root" if not s["parent_id"] else "child",
+                "title": s["title"],
+                "task": s["goal"] or s["title"],
+                "harness": s["harness"],
+                "directory": s["directory"],
+                "time_started": iso(s["time_created"]),
+                "time_ended": iso(s["time_updated"]),
+                "archived": bool(s["time_archived"]),
+                "outcome": "completed" if (s["time_archived"] or s["time_updated"]) else "unknown",
+                "commits": commits.get(sid, []),
+                "transcript": f"transcripts/{sid}.jsonl",
+                "sanitized": "authorization/cookie/token/password keys redacted; reasoning omitted",
+            }
+        )
 
     questions_all = collect_questions(con)
     with open(os.path.join(out, "questions.jsonl"), "w") as fh:
@@ -331,12 +373,17 @@ def main():
             fh.write(json.dumps(r, ensure_ascii=False) + "\n")
 
     with open(os.path.join(out, "sessions.json"), "w") as fh:
-        json.dump({
-            "project": project,
-            "generated_at": datetime.now(timezone.utc).isoformat(),
-            "source_db": args.db,
-            "sessions": registry,
-        }, fh, ensure_ascii=False, indent=2)
+        json.dump(
+            {
+                "project": project,
+                "generated_at": datetime.now(UTC).isoformat(),
+                "source_db": args.db,
+                "sessions": registry,
+            },
+            fh,
+            ensure_ascii=False,
+            indent=2,
+        )
 
     active_seconds = 0.0
     calendar_start = None
@@ -348,22 +395,33 @@ def main():
         calendar_end = max(filter(None, [calendar_end, s["time_updated"]]))
 
     with open(os.path.join(out, "stats.json"), "w") as fh:
-        json.dump({
-            "per_session": stats,
-            "calendar": {
-                "started": iso(calendar_start),
-                "ended": iso(calendar_end),
-                "calendar_hours": round(((calendar_end or 0) - (calendar_start or 0)) / 3_600_000, 2),
+        json.dump(
+            {
+                "per_session": stats,
+                "calendar": {
+                    "started": iso(calendar_start),
+                    "ended": iso(calendar_end),
+                    "calendar_hours": round(
+                        ((calendar_end or 0) - (calendar_start or 0)) / 3_600_000, 2
+                    ),
+                },
+                "sum_active_hours_across_sessions": round(active_seconds / 3600, 2),
+                "note": "Календарная длительность и сумма активного времени "
+                "параллельных сессий различаются.",
             },
-            "sum_active_hours_across_sessions": round(active_seconds / 3600, 2),
-            "note": "Календарная длительность и сумма активного времени параллельных сессий различаются.",
-        }, fh, ensure_ascii=False, indent=2)
+            fh,
+            ensure_ascii=False,
+            indent=2,
+        )
 
     with open(os.path.join(out, "README.md"), "w") as fh:
         fh.write(build_summary(sessions, questions_all, team_ops))
 
     print(f"Архив собран: {out}")
-    print(f"  сессий: {len(sessions)}, вопросов: {len(questions_all)}, операций команды: {len(team_ops)}")
+    print(
+        f"  сессий: {len(sessions)}, вопросов: {len(questions_all)}, "
+        f"операций команды: {len(team_ops)}"
+    )
 
 
 if __name__ == "__main__":

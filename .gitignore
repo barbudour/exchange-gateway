@@ -1,0 +1,13 @@
+agent-sessions/
+dist/
+.DS_Store
+*.db
+*.db-wal
+*.db-shm
+*.log
+node_modules/
+.gradle/
+build/
+target/
+.idea/
+*.iml
