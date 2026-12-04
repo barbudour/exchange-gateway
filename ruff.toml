@@ -11,3 +11,4 @@ ignore = [
 
 [lint.per-file-ignores]
 "scripts/agent-archive.py" = ["S608"]  # SQL собирается из своих идентификаторов, не из ввода
+"scripts/demo-seed.py" = ["S310"]  # urllib ходит на адрес, заданный разработчиком
