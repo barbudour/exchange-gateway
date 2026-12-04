@@ -22,6 +22,16 @@ gitleaks dir . --config .gitleaks.toml --redact --exit-code 1 --no-banner
 echo "== Dockerfile (hadolint)"
 if [ -f Dockerfile ]; then hadolint Dockerfile; else echo "нет Dockerfile — пропуск"; fi
 
+echo "== сквозной сценарий на живом стенде (E2E)"
+# Требует поднятый docker compose (app :8080, emulator :8081). Без него шаг пропускается,
+# чтобы статическая проверка не падала в окружении без контейнеров.
+if curl -fsS -m 3 "http://localhost:8080/actuator/health" >/dev/null 2>&1 \
+  && curl -fsS -m 3 "http://localhost:8081/actuator/health" >/dev/null 2>&1; then
+  python3 scripts/e2e.py
+else
+  echo "стенд не поднят — пропуск (docker compose up -d --build)"
+fi
+
 echo "== архив агентских сессий (сборка в temp)"
 tmp="$(mktemp -d)"
 # --project сравнивается дословно с каталогом запуска сессий: относительный "."

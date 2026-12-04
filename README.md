@@ -38,7 +38,15 @@ cp .env.example .env          # порты: APP_PORT, EMULATOR_PORT, POSTGRES_PO
 docker compose up -d --build
 docker compose ps             # дождитесь healthy у трёх сервисов
 python3 scripts/demo-seed.py --url http://localhost:8080 --count 200 --users 20
+python3 scripts/e2e.py        # сквозной сценарий на живом стенде, 20 проверок
 ```
+
+`scripts/e2e.py` проверяет на работающих сервисах то, что видно только в связке
+`app + emulator + PostgreSQL`: разграничение ролей (`401` без `X-User`, `403` при
+чужой роли), потерю ответа после исполнения (одно исполнение в эмуляторе, состояние
+`EXECUTED`, витрина `DONE`), сверку (`executedByEmulator=1`), повтор без второго
+исполнения, отсутствие своего задания в очередях расхождений и попадание его в отчёт.
+Скрипт создаёт только свои задания; чужие данные не трогает.
 
 Сервисы:
 
