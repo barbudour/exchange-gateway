@@ -19,6 +19,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
       })
       .catch((e) => {
         if (alive) {
+          setData(null);
           setError(describeFailure(e));
         }
       })

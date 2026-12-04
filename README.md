@@ -79,7 +79,7 @@ python3 scripts/e2e.py        # сквозной сценарий на живо�
 ```bash
 cd app && ./gradlew spotlessCheck test      # 30 тестов, реальный PostgreSQL
 cd ../emulator && ./gradlew spotlessCheck test
-mise exec -- ./scripts/check.sh             # Ruff, rumdl, typos, shellcheck, gitleaks, hadolint
+mise exec -- ./scripts/check.sh             # Ruff, rumdl, typos, shellcheck, gitleaks, hadolint, Playwright
 ```
 
 Тесты ходят в настоящий PostgreSQL через `TEST_DB_URL` (по умолчанию
@@ -174,6 +174,21 @@ npm run build    # собирает в app/src/main/resources/static
 ```
 
 Проверки: `npm run typecheck`, `npm run lint`, `npm run build`.
+
+E2E-тесты интерфейса — Playwright (`web/e2e/`, конфиг `web/playwright.config.ts`).
+Тесты идут против запущенного стенда на `localhost:8080`, свой сервер не поднимают:
+
+```bash
+npx playwright install --with-deps chromium   # один раз
+cd web && npm run test:e2e                    # или E2E_BASE_URL=http://localhost:18080 ...
+```
+
+Сценарии: создание задания инициатором, дубликат по 409 с override, история
+доставок, роль-доступ (401/403), очередь оператора, фильтр по состоянию, повтор,
+заявление об исполнении, правка контента, расхождения, отчёт; плюс прогон
+axe (`@axe-core/playwright`, WCAG 2.0/2.1 A и AA) на трёх экранах — падает при
+любом нарушении. `scripts/check.sh` запускает `npx playwright test` и пропускает
+шаг, если нет `node_modules`, браузеров или поднятого стенда.
 
 Две вкладки — «Инициатор» и «Оператор». В шапке выбирается демо-пользователь;
 сервер по-прежнему решает всё по `X-User`, UI ничего не разрешает сам:

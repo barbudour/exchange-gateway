@@ -63,24 +63,27 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
 
   async function run<T>(fn: () => Promise<T>, okText: string): Promise<T | null> {
     setBusy(true);
     setError(null);
     setNote(null);
+    setFailure(null);
     try {
       const res = await fn();
       setNote(okText);
       return res;
     } catch (e) {
       setError(describeFailure(e));
+      setFailure(e);
       return null;
     } finally {
       setBusy(false);
     }
   }
 
-  return { busy, error, note, run, setError, setNote };
+  return { busy, error, note, failure, run, setError, setNote };
 }
 
 export { api };

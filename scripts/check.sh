@@ -41,6 +41,18 @@ else
   echo "стенд не поднят — пропуск (docker compose up -d --build)"
 fi
 
+echo "== E2E интерфейса (Playwright)"
+# Playwright — единственный тестовый инструмент фронта: браузерные сценарии плюс
+# проверка доступности через axe. Требует node_modules, установленные браузеры
+# (~/Library/Caches/ms-playwright) и поднятый стенд на :8080. Без любого из них шаг
+# пропускается, чтобы статическая проверка не падала в окружении без контейнеров.
+if [ -d web/node_modules ] && [ -d "$HOME/Library/Caches/ms-playwright" ] \
+  && curl -fsS -m 3 "http://localhost:8080/" >/dev/null 2>&1; then
+  (cd web && npx playwright test --reporter=line)
+else
+  echo "нет node_modules, браузеров Playwright или стенда — пропуск (cd web && npx playwright install)"
+fi
+
 echo "== архив агентских сессий (сборка в temp)"
 tmp="$(mktemp -d)"
 # --project сравнивается дословно с каталогом запуска сессий: относительный "."

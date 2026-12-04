@@ -30,7 +30,11 @@ export function OperatorPage() {
       <header className="page-head">
         <h1>Очередь обмена</h1>
         <div className="controls">
-          <select value={state} onChange={(e) => setState(e.target.value)}>
+          <select
+            aria-label="Фильтр по состоянию"
+            value={state}
+            onChange={(e) => setState(e.target.value)}
+          >
             <option value="">все состояния</option>
             {STATES.map((s) => (
               <option key={s} value={s}>

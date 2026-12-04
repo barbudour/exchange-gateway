@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api } from "../api/client";
+import { api, duplicateSource } from "../api/client";
 import { useAsync } from "../lib/useAsync";
 import { StateBadge, useAction, useUserSync } from "../lib/ui";
 import type { JobView } from "../api/types";
@@ -117,24 +117,33 @@ function CreateForm({ onCreated }: { onCreated: () => void }) {
   const [similar, setSimilar] = useState<string | null>(null);
   const act = useAction();
 
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setSimilar(null);
+    act.setError(null);
     const payload: Record<string, string> = {};
     if (key.trim()) {
       payload[key.trim()] = value;
     }
-    const res = await act.run(
-      () =>
-        api.createJob({
-          title: title.trim(),
-          businessKey: businessKey.trim() || undefined,
-          payload,
-          confirmDuplicate,
-        }),
+    let dup: string | null = null;
+    const created = await act.run(
+      async () => {
+        try {
+          return await api.createJob({
+            title: title.trim(),
+            businessKey: businessKey.trim() || undefined,
+            payload,
+            confirmDuplicate,
+          });
+        } catch (e) {
+          dup = duplicateSource(e);
+          throw e;
+        }
+      },
       "Задание создано",
     );
-    if (res) {
+    if (created) {
       setTitle("");
       setBusinessKey("");
       setKey("");
@@ -142,10 +151,7 @@ function CreateForm({ onCreated }: { onCreated: () => void }) {
       setConfirmDuplicate(false);
       onCreated();
     } else {
-      const body = (act as unknown as { lastError?: { similarJobId?: string } }).lastError;
-      if (body?.similarJobId) {
-        setSimilar(body.similarJobId);
-      }
+      setSimilar(dup);
     }
   }
 

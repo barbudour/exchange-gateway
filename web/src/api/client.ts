@@ -49,6 +49,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return parsed as T;
 }
 
+export const DUPLICATE_MESSAGE = "похожее задание создано недавно";
+
+/** Достаёт id похожего задания из ответа 409 (или null, если его нет). */
+export function duplicateSource(e: unknown): string | null {
+  if (e instanceof ApiFailure && e.status === 409 && e.body?.similarJobId) {
+    return e.body.similarJobId;
+  }
+  return null;
+}
+
 export function describeFailure(e: unknown): string {
   if (e instanceof ApiFailure) {
     if (e.status === 401) {
