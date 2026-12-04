@@ -14,7 +14,9 @@ test.describe("Оператор: очередь обмена", () => {
     await exchange.switchTab("operator");
     await expect(page.getByRole("heading", { name: "Очередь обмена" })).toBeVisible();
 
-    const row = page.locator("table.table tbody tr", { hasText: title });
+    // Явные границы: соседние тайтлы — тоже префиксы (`… очередь`, `… очередь 2`),
+    // поэтому строку ищем по полному businessKey, а не по подстроке заголовка.
+    const row = page.locator("table.table tbody tr").filter({ hasText: businessKey });
     await expect(row).toHaveCount(1);
     await expect(row.locator("td").nth(2).locator("span.badge")).toHaveText("Исполнено");
     await expect(row.locator("td").nth(3).locator("span.badge")).toHaveText("Выполнено");
@@ -27,10 +29,13 @@ test.describe("Оператор: очередь обмена", () => {
     await expect(card.getByText("Результат подтверждён")).toBeVisible();
     await expect(card.locator(".timeline li")).not.toHaveCount(0);
 
-    // Фильтр по состоянию отсекает задания в других состояниях.
+    // Фильтр по состоянию отсекает задания в других состояниях. Ждём «Заданий нет.»:
+    // таблица на время перезагрузки исчезает, и нулевая проверка проходила бы
+    // ещё до ответа сервера.
     await page.locator(".controls select").selectOption("PERMANENT_ERROR");
-    await expect(page.locator("table.table tbody tr", { hasText: title })).toHaveCount(0);
+    await expect(page.getByText("Заданий нет.")).toBeVisible();
     await page.locator(".controls select").selectOption("");
+    await expect(page.locator("table.table tbody tr").filter({ hasText: businessKey })).toHaveCount(1);
     await expect(page.locator("table.table tbody tr", { hasText: title })).toHaveCount(1);
 
     expect(created.id).toBeTruthy();
