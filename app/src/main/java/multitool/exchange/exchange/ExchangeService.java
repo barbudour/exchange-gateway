@@ -73,13 +73,21 @@ public class ExchangeService {
     MALFORMED
   }
 
-  /** Отправка с новым deliveryId. Идемпотентность держит ключ задания, а не попытка. */
+  /**
+   * Отправка. Идемпотентность держит ключ задания, а не попытка: незавершённая отправка ({@code
+   * SENDING}, процесс упал между локальной записью и ответом) переиспользует свой {@code
+   * deliveryId}, иначе повтор создал бы новую операцию во внешней системе (D03).
+   */
   @Transactional
   public SendOutcome send(UUID jobId, String actorId) {
     Job job = jobs.findById(jobId).orElseThrow();
     Instant now = Instant.now();
     DeliveryAttempt attempt =
-        attempts.save(DeliveryAttempt.create(job.getId(), UUID.randomUUID(), now));
+        attempts
+            .findTopByJobIdOrderByAttemptedAtDesc(job.getId())
+            .filter(a -> a.getState() == DeliveryAttempt.State.SENDING)
+            .orElseGet(
+                () -> attempts.save(DeliveryAttempt.create(job.getId(), UUID.randomUUID(), now)));
     events.save(
         JobEvent.of(
             job.getId(),
@@ -205,14 +213,28 @@ public class ExchangeService {
   }
 
   /** Сверка: три числа, источник правды — журнал эмулятора (D08). */
-  @Transactional(readOnly = true)
+  @Transactional
   public Map<String, Object> reconcile(UUID jobId) {
     Job job = jobs.findById(jobId).orElseThrow();
     long attemptsSent = attempts.findByJobIdOrderByAttemptedAtDesc(jobId).size();
     long resultsReceived = results.findByJobIdOrderByAcceptedSeqnDesc(jobId).size();
     Map<String, Object> journal = emulator.journal(job.getBusinessKey());
-    long executed = journal == null ? -1 : ((Number) journal.getOrDefault("count", 0)).longValue();
+    long executed =
+        journal == null ? -1 : ((Number) journal.getOrDefault("executedCount", -1)).longValue();
     boolean divergence = executed >= 0 && executed != resultsReceived;
+    if (divergence) {
+      events.save(
+          JobEvent.of(
+              jobId,
+              JobEvent.Kind.RECONCILED,
+              "system",
+              "{\"executedByEmulator\":"
+                  + executed
+                  + ",\"resultsReceived\":"
+                  + resultsReceived
+                  + "}",
+              Instant.now()));
+    }
     return Map.of(
         "jobId", jobId.toString(),
         "businessKey", job.getBusinessKey().toString(),

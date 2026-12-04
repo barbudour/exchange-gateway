@@ -36,12 +36,25 @@ class JobTransitionsTest {
   }
 
   @Test
+  void acceptedIsDoneForInitiatorOnceReceived() {
+    // Расхождение #4: D02 требует «Выполнено» по факту получения от внешней системы.
+    Job job = newJob();
+    JobTransitions.markInProcess(job, NOW);
+
+    assertThat(job.getInternalState()).isEqualTo(InternalState.IN_PROCESS);
+    assertThat(job.getInitiatorView()).isEqualTo(InitiatorView.DONE);
+    assertThat(job.isResultConfirmed()).isFalse();
+  }
+
+  @Test
   void operatorDeclarationIsNotExecution() {
     Job job = newJob();
     JobTransitions.declareByOperator(job, NOW);
 
     assertThat(job.getInternalState()).isEqualTo(InternalState.DECLARED_BY_OPERATOR);
     assertThat(job.isResultConfirmed()).isFalse();
+    // Расхождение #2: заявление оператора не должно показывать «Выполнено» (ADR 0002).
+    assertThat(job.getInitiatorView()).isEqualTo(InitiatorView.AWAITING_RESULT);
   }
 
   @Test

@@ -125,14 +125,18 @@ public class ExecutionController {
     List<Execution> list = executions.findByBusinessKeyOrderByAcceptedSeqnAsc(businessKey);
     if (list.isEmpty()) {
       return ResponseEntity.ok(
-          Map.of("businessKey", businessKey, "executions", List.of(), "count", 0));
+          Map.of(
+              "businessKey", businessKey, "executions", List.of(), "count", 0, "executedCount", 0));
     }
     var first = list.get(0);
+    long executedCount =
+        list.stream().filter(x -> Execution.State.EXECUTED.name().equals(x.getState())).count();
     return ResponseEntity.ok(
         Map.of(
             "businessKey", businessKey,
             "acceptedSeqn", first.getAcceptedSeqn(),
             "count", list.size(),
+            "executedCount", executedCount,
             "executions",
                 list.stream()
                     .map(

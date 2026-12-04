@@ -1,5 +1,6 @@
 package multitool.exchange.outbox;
 
+import multitool.exchange.domain.DeliveryAttempt;
 import multitool.exchange.domain.InternalState;
 import multitool.exchange.exchange.ExchangeService;
 import multitool.exchange.repo.JobRepository;
@@ -29,18 +30,23 @@ public class DeliveryWorker {
         .filter(
             j ->
                 j.getInternalState() == InternalState.ACCEPTED
-                    || j.getInternalState() == InternalState.IN_PROCESS)
+                    || j.getInternalState() == InternalState.IN_PROCESS
+                    || j.getInternalState() == InternalState.PERMANENT_ERROR)
         .limit(50)
         .forEach(
             j -> {
               var last = jobs.findById(j.getId()).orElseThrow();
               boolean needsSend = last.getInternalState() == InternalState.ACCEPTED;
+              var attempt = exchange.latestAttempt(last.getId());
               if (!needsSend) {
-                var attempt = exchange.latestAttempt(last.getId());
                 needsSend =
                     attempt.isPresent()
-                        && attempt.get().getErrorKind()
-                            == multitool.exchange.domain.DeliveryAttempt.ErrorKind.TEMPORARY;
+                        && attempt.get().getErrorKind() == DeliveryAttempt.ErrorKind.TEMPORARY;
+              }
+              if (needsSend
+                  && attempt.isPresent()
+                  && attempt.get().getErrorKind() == DeliveryAttempt.ErrorKind.MALFORMED) {
+                needsSend = false;
               }
               if (needsSend) {
                 exchange.send(last.getId(), "system");

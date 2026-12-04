@@ -5,5 +5,7 @@ public enum InitiatorView {
   SENDING,
   DONE,
   NEEDS_ACTION,
-  FAILED
+  FAILED,
+  /** Заявлено оператором, но результат не подтверждён (ADR 0002). */
+  AWAITING_RESULT
 }

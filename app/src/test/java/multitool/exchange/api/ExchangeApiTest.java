@@ -32,6 +32,7 @@ class ExchangeApiTest {
   @Autowired private AppUserRepository users;
   @Autowired private JobRepository jobs;
   @Autowired private DeliveryAttemptRepository attempts;
+  @Autowired private multitool.exchange.exchange.ExchangeService exchange;
 
   @org.springframework.test.context.DynamicPropertySource
   static void dataSource(org.springframework.test.context.DynamicPropertyRegistry registry) {
@@ -129,6 +130,49 @@ class ExchangeApiTest {
         rest.exchange(
             "/api/operator/report", HttpMethod.GET, new HttpEntity<>(as("ops")), Map.class);
     assertThat((java.util.List<?>) report.getBody().get("executed")).isEmpty();
+  }
+
+  /**
+   * Расхождение #7: строка отчёта несёт, кто и когда подтвердил исполнение, какой accepted_seqn лёг
+   * в основу и какой статус вернула внешняя система.
+   */
+  @Test
+  void reportRowCarriesConfirmationFields() {
+    create("ivan", "Исполненное", false);
+    multitool.exchange.domain.Job job = jobs.findAll().get(0);
+    multitool.exchange.exchange.ExchangeService.ApplyOutcome outcome =
+        exchange.applyResult(job.getId(), 12L, "EXECUTED", "{}");
+    assertThat(outcome).isEqualTo(multitool.exchange.exchange.ExchangeService.ApplyOutcome.APPLIED);
+    assertThat(jobs.findById(job.getId()).orElseThrow().getInternalState())
+        .isEqualTo(multitool.exchange.domain.InternalState.EXECUTED);
+
+    var report =
+        rest.exchange(
+            "/api/operator/report", HttpMethod.GET, new HttpEntity<>(as("ops")), Map.class);
+
+    java.util.List<Map<String, Object>> rows =
+        (java.util.List<Map<String, Object>>) report.getBody().get("executed");
+    assertThat(rows).hasSize(1);
+    Map<String, Object> row = rows.get(0);
+    assertThat(row.get("businessKey")).isEqualTo(job.getBusinessKey().toString());
+    assertThat(row.get("confirmedBy")).isEqualTo("system");
+    assertThat(row.get("confirmedAt")).isNotNull();
+    assertThat(((Number) row.get("acceptedSeqn")).longValue()).isEqualTo(12L);
+    assertThat(row.get("resultStatus")).isEqualTo("EXECUTED");
+    assertThat(row.get("events")).isNotNull();
+  }
+
+  /** Расхождение #7: без результата отчёта нет — незавершённое не выдаётся за исполненное. */
+  @Test
+  void reportDoesNotConfirmWithoutResult() {
+    create("ivan", "Неисполненное", false);
+
+    var report =
+        rest.exchange(
+            "/api/operator/report", HttpMethod.GET, new HttpEntity<>(as("ops")), Map.class);
+
+    assertThat((java.util.List<?>) report.getBody().get("executed")).isEmpty();
+    assertThat(jobs.findAll().get(0).isResultConfirmed()).isFalse();
   }
 
   @Test
