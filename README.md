@@ -218,4 +218,4 @@ axe (`@axe-core/playwright`, WCAG 2.0/2.1 A и AA) на трёх экранах 
 
 - Репозиторий: `git@github.com:barbudour/test-task.git`, ветка `main`.
 - Полный хеш итогового коммита: `479ca27b1fd85e2243680a86ec9e6cd4c8479ec5`.
-- Хеш архива `agent-sessions.tar.gz` (sha256): `e472441eca0ca55124de33b30c4cba38403b301d4ffb1816494b87675ed1ffd0`.
+- Хеш архива `agent-sessions.tar.gz` (sha256): `b4c6bf575fdfcb59173a5d11dcec7850da5a395f2ca5fed6e1171668582a222e`.
