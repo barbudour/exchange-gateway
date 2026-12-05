@@ -16,7 +16,10 @@ test.describe("Оператор: очередь обмена", () => {
 
     // Явные границы: соседние тайтлы — тоже префиксы (`… очередь`, `… очередь 2`),
     // поэтому строку ищем по полному businessKey, а не по подстроке заголовка.
-    const row = page.locator("table.table tbody tr").filter({ hasText: businessKey });
+    const queue = page
+      .locator("table.table", { has: page.getByRole("columnheader", { name: "businessKey" }) })
+      .first();
+    const row = queue.locator("tbody tr").filter({ hasText: businessKey });
     await expect(row).toHaveCount(1);
     await expect(row.locator("td").nth(2).locator("span.badge")).toHaveText("Исполнено");
     await expect(row.locator("td").nth(3).locator("span.badge")).toHaveText("Выполнено");
@@ -35,10 +38,8 @@ test.describe("Оператор: очередь обмена", () => {
     await page.locator(".controls select").selectOption("PERMANENT_ERROR");
     await expect(page.getByText("Заданий нет.")).toBeVisible();
     await page.locator(".controls select").selectOption("");
-    await expect(page.locator("table.table tbody tr").filter({ hasText: businessKey })).toHaveCount(
-      1,
-    );
-    await expect(page.locator("table.table tbody tr", { hasText: title })).toHaveCount(1);
+    await expect(row).toHaveCount(1);
+    await expect(queue.locator("tbody tr", { hasText: title })).toHaveCount(1);
 
     expect(created.id).toBeTruthy();
   });

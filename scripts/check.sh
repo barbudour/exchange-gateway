@@ -20,6 +20,21 @@ echo "== rumdl"
 npx --yes rumdl check specs CONTEXT.md docs
 
 echo "== typos"
+# typos/gitleaks/shellcheck ставит mise; вне mise-окружения берём бинари из дерева инсталлов.
+mise_bin() {
+  local found
+  found="$(find "$HOME/.local/share/mise/installs/$1" -maxdepth 3 -name "$1" -type f 2>/dev/null | head -1)"
+  if [ -n "$found" ]; then
+    case "$(dirname "$found")" in
+      *:*) ;;
+      *) PATH="$(dirname "$found"):$PATH" ;;
+    esac
+    export PATH
+  fi
+}
+for tool in typos shellcheck gitleaks; do
+  command -v "$tool" >/dev/null 2>&1 || mise_bin "$tool"
+done
 typos .
 
 echo "== shellcheck"
