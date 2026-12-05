@@ -1,10 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, describeFailure, getCreds } from "../api/client";
-
-const DEMO_USERS = [
-  { id: "ivan", label: "Иван — инициатор" },
-  { id: "ops", label: "Оператор обмена" },
-];
+import { describeFailure, getCreds } from "../api/client";
 
 export function useUserSync(reload: () => void): string {
   const [user, setUser] = useState(getCreds().user);
@@ -21,25 +16,6 @@ export function useUserSync(reload: () => void): string {
     return () => window.clearInterval(id);
   }, [reload]);
   return user;
-}
-
-export function DemoUserSelect({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">— не выбран —</option>
-      {DEMO_USERS.map((u) => (
-        <option key={u.id} value={u.id}>
-          {u.label}
-        </option>
-      ))}
-    </select>
-  );
 }
 
 export function StateBadge({ state }: { state: string }) {
@@ -85,5 +61,3 @@ export function useAction() {
 
   return { busy, error, note, failure, run, setError, setNote };
 }
-
-export { api };

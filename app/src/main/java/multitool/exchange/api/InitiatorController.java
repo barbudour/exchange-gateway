@@ -178,12 +178,12 @@ public class InitiatorController {
   private static boolean isInitiatorVisible(String kind) {
     return switch (kind) {
       case "CREATED",
-              "DELIVERY_STARTED",
-              "DELIVERY_ACCEPTED",
-              "CONTENT_REJECTED",
-              "RESULT_APPLIED",
-              "OPERATOR_DECLARED",
-              "CONTENT_EDITED" ->
+          "DELIVERY_STARTED",
+          "DELIVERY_ACCEPTED",
+          "CONTENT_REJECTED",
+          "RESULT_APPLIED",
+          "OPERATOR_DECLARED",
+          "CONTENT_EDITED" ->
           true;
       default -> false;
     };

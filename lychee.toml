@@ -3,4 +3,25 @@ timeout = 20
 exclude = [
   "^https?://localhost",
   "^https?://127\\.0\\.0\\.1",
+  # Приватный issue-трекер: без токена GitHub отдаёт 404, хотя issue существует
+  # (`gh issue view 1` — OPEN). Проверять такие ссылки должен CI с токеном.
+  "^https://github\\.com/barbudour/test-task/issues/",
+  # GitHub отдаёт 429/капчу на анонимные запросы: с токеном в CI ссылка живая,
+  # без токена проверка недостоверна. Проверено вручную в debian:bookworm-slim —
+  # `curl` отдаёт 200, lychee получает «certificate error» из-за throttling.
+  "^https://github\\.com/mokevnin/",
+]
+
+# Хук hk гоняет билтин lychee по всему дереву, а не только по документации.
+# В обхват попадают генераторы сборки и сервисные файлы, где ссылки — не
+# документация проекта: gradlew ссылается на apache.org и github.com/gradle,
+# docker-compose.yml — на сервис http://emulator:8080, hk.pkl — на hk.jdx.dev.
+# Документация проверяется отдельно скриптом scripts/check-links.sh и в CI.
+exclude_path = [
+  # Резолвленные адреса реестров: живость гарантирует `npm ci`.
+  "^web/package-lock\\.json$",
+  "^(app|emulator)/gradlew(\\.bat)?$",
+  "^docker-compose\\.yml$",
+  "^hk\\.pkl$",
+  "^lychee\\.toml$",
 ]

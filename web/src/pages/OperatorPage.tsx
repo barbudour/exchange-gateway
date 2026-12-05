@@ -1,12 +1,6 @@
 import { useState } from "react";
 import { api } from "../api/client";
-import type {
-  DeclaredRow,
-  DivergenceRow,
-  JobDetail,
-  QueueRow,
-  ReportRow,
-} from "../api/types";
+import type { DeclaredRow, DivergenceRow, JobDetail, QueueRow, ReportRow } from "../api/types";
 import { useAsync } from "../lib/useAsync";
 import { StateBadge, useAction, useUserSync } from "../lib/ui";
 
@@ -97,15 +91,7 @@ export function OperatorPage() {
   );
 }
 
-function JobPanel({
-  id,
-  user,
-  onChange,
-}: {
-  id: string;
-  user: string;
-  onChange: () => void;
-}) {
+function JobPanel({ id, user, onChange }: { id: string; user: string; onChange: () => void }) {
   const detail = useAsync<JobDetail>(() => api.operatorJob(id));
   const act = useAction();
   const [reason, setReason] = useState("");
@@ -114,8 +100,7 @@ function JobPanel({
   const [payloadValue, setPayloadValue] = useState("");
   const [reconcile, setReconcile] = useState<string | null>(null);
 
-  const hasTemporary =
-    detail.data?.attempts.some((a) => a.errorKind === "TEMPORARY") ?? false;
+  const hasTemporary = detail.data?.attempts.some((a) => a.errorKind === "TEMPORARY") ?? false;
   const canEdit = detail.data?.internalState === "ACTION_REQUIRED";
 
   async function doRetry() {
@@ -235,8 +220,8 @@ function JobPanel({
             <div className="box">
               <h4>Объявить исполнение</h4>
               <p className="hint">
-                Доступно после неудачной отправки. Результат не подтверждается —
-                инициатор увидит «Ждём результат».
+                Доступно после неудачной отправки. Результат не подтверждается — инициатор увидит
+                «Ждём результат».
               </p>
               <input
                 value={reason}
@@ -248,11 +233,7 @@ function JobPanel({
                 className="btn"
                 onClick={doDeclare}
                 disabled={act.busy || !hasTemporary}
-                title={
-                  hasTemporary
-                    ? undefined
-                    : "объявление допустимо после неудачной отправки"
-                }
+                title={hasTemporary ? undefined : "объявление допустимо после неудачной отправки"}
               >
                 Объявить выполненным
               </button>
@@ -330,9 +311,7 @@ function DivergencesPanel() {
 
   return (
     <section className="card">
-      <h2>
-        Расхождения{div.data ? ` (${div.data.count})` : ""}
-      </h2>
+      <h2>Расхождения{div.data ? ` (${div.data.count})` : ""}</h2>
       {div.error && <div className="banner error">{div.error}</div>}
       {div.data && div.data.count === 0 && <div className="muted">Расхождений нет.</div>}
       {div.data && div.data.count > 0 && (

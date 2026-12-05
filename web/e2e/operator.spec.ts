@@ -35,7 +35,9 @@ test.describe("Оператор: очередь обмена", () => {
     await page.locator(".controls select").selectOption("PERMANENT_ERROR");
     await expect(page.getByText("Заданий нет.")).toBeVisible();
     await page.locator(".controls select").selectOption("");
-    await expect(page.locator("table.table tbody tr").filter({ hasText: businessKey })).toHaveCount(1);
+    await expect(page.locator("table.table tbody tr").filter({ hasText: businessKey })).toHaveCount(
+      1,
+    );
     await expect(page.locator("table.table tbody tr", { hasText: title })).toHaveCount(1);
 
     expect(created.id).toBeTruthy();
@@ -61,7 +63,9 @@ test.describe("Оператор: очередь обмена", () => {
 });
 
 test.describe("Оператор: исправление содержания", () => {
-  test("правка отклонённого по содержанию задания возвращает его в работу", async ({ exchange }) => {
+  test("правка отклонённого по содержанию задания возвращает его в работу", async ({
+    exchange,
+  }) => {
     const { page } = exchange;
     const businessKey = crypto.randomUUID();
     await setScenario(page, businessKey, "CONTENT_REJECT");
@@ -75,7 +79,9 @@ test.describe("Оператор: исправление содержания", (
     await row.getByRole("button", { name: "Открыть" }).click();
 
     const card = page.locator("section.card", { hasText: "Задание оператора" });
-    await expect(card.locator(".badge.state-ACTION_REQUIRED").first()).toHaveText("Нужно исправить");
+    await expect(card.locator(".badge.state-ACTION_REQUIRED").first()).toHaveText(
+      "Нужно исправить",
+    );
 
     // Меняем сценарий: исправленное задание должно пройти.
     await setScenario(page, businessKey, "NORMAL");
@@ -114,7 +120,9 @@ test.describe("Оператор: объявленное исполнение", (
 
     // Пока нет временной ошибки кнопка объявления недоступна.
     await expect(card.getByRole("button", { name: "Объявить выполненным" })).toBeEnabled();
-    await card.getByPlaceholder("Причина / комментарий").fill("эмулятор недоступен, проверилено вручную");
+    await card
+      .getByPlaceholder("Причина / комментарий")
+      .fill("эмулятор недоступен, проверилено вручную");
     await card.getByRole("button", { name: "Объявить выполненным" }).click();
 
     await expect(card.locator(".banner.ok")).toContainText("Исполнение объявлено");

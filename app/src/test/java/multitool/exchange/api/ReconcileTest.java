@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import multitool.exchange.TestDatabase;
 import multitool.exchange.domain.AppUser;
 import multitool.exchange.domain.DeliveryAttempt;
 import multitool.exchange.domain.InitiatorView;
@@ -44,6 +45,7 @@ class ReconcileTest {
 
   @DynamicPropertySource
   static void emulator(DynamicPropertyRegistry registry) {
+    TestDatabase.register(registry);
     // Порт заведомо закрыт: забор результатов и журнал недоступны, работаем только с локальным
     // состоянием.
     registry.add("emulator.base-url", () -> "http://localhost:9");

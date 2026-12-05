@@ -117,7 +117,6 @@ function CreateForm({ onCreated }: { onCreated: () => void }) {
   const [similar, setSimilar] = useState<string | null>(null);
   const act = useAction();
 
-
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setSimilar(null);
@@ -127,22 +126,19 @@ function CreateForm({ onCreated }: { onCreated: () => void }) {
       payload[key.trim()] = value;
     }
     let dup: string | null = null;
-    const created = await act.run(
-      async () => {
-        try {
-          return await api.createJob({
-            title: title.trim(),
-            businessKey: businessKey.trim() || undefined,
-            payload,
-            confirmDuplicate,
-          });
-        } catch (e) {
-          dup = duplicateSource(e);
-          throw e;
-        }
-      },
-      "Задание создано",
-    );
+    const created = await act.run(async () => {
+      try {
+        return await api.createJob({
+          title: title.trim(),
+          businessKey: businessKey.trim() || undefined,
+          payload,
+          confirmDuplicate,
+        });
+      } catch (e) {
+        dup = duplicateSource(e);
+        throw e;
+      }
+    }, "Задание создано");
     if (created) {
       setTitle("");
       setBusinessKey("");

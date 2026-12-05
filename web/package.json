@@ -9,7 +9,15 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:unit": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint:oxlint": "oxlint src e2e --deny-warnings",
+    "format:check": "oxfmt --check src e2e",
+    "knip": "knip",
+    "arch": "depcruise src",
+    "mutate": "stryker run",
+    "format": "oxfmt src e2e"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -17,15 +25,44 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@babel/core": "^8.1.5",
     "@playwright/test": "^1.65.2",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "@types/react-test-renderer": "^19.3.1",
     "@typescript-eslint/eslint-plugin": "^8.17.0",
     "@typescript-eslint/parser": "^8.17.0",
-    "@vitejs/plugin-react": "^4.3.4",
+    "@vitejs/plugin-react": "^4.7.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "dependency-cruiser": "^18.9.0",
     "eslint": "^8.57.1",
     "eslint-plugin-react-hooks": "^4.6.2",
+    "knip": "^6.51.1",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "react-test-renderer": "^18.3.1",
     "typescript": "^5.7.2",
-    "vite": "^5.4.11"
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
+  },
+  "knip": {
+    "entry": [
+      "e2e/*.spec.ts",
+      "e2e/fixtures.ts",
+      "e2e/api.ts"
+    ],
+    "project": [
+      "src/**/*.{ts,tsx}",
+      "e2e/**/*.ts",
+      "*.config.ts"
+    ],
+    "ignoreDependencies": [
+      "@stryker-mutator/core",
+      "@stryker-mutator/vitest-runner",
+      "@vitest/coverage-v8",
+      "@babel/core"
+    ]
   }
 }

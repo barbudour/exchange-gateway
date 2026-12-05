@@ -25,3 +25,8 @@ web/tsconfig.tsbuildinfo
 # Playwright
 web/test-results/
 web/playwright-report/
+.tools/
+.venv-tools/
+.rumdl_cache/
+web/coverage/
+web/reports/

@@ -7,6 +7,15 @@ python3 -m ruff check scripts
 echo "== Ruff format"
 python3 -m ruff format --check scripts
 
+echo "== типы Python (ty)"
+# ty нет в реестре mise; ставится в локальный venv .venv-tools (см. GAPS.md).
+# Без него шаг пропускается, чтобы проверка работала в чистом окружении.
+if [ -x .venv-tools/bin/ty ]; then
+  .venv-tools/bin/ty check scripts
+else
+  echo ".venv-tools/bin/ty нет — пропуск (python3 -m venv .venv-tools && .venv-tools/bin/pip install ty)"
+fi
+
 echo "== rumdl"
 npx --yes rumdl check specs CONTEXT.md docs
 
@@ -19,14 +28,60 @@ shellcheck scripts/*.sh
 echo "== secrets (gitleaks)"
 gitleaks dir . --config .gitleaks.toml --redact --exit-code 1 --no-banner
 
+echo "== ссылки в документации (lychee)"
+# На macOS бинаря нет и в mise его нет; musl-сборка гоняется в Debian-контейнере.
+# Без .tools/lychee шаг пропускается, ошибки в ссылках валят сборку (exit 2).
+./scripts/check-links.sh
+
 echo "== Dockerfile (hadolint)"
 if [ -f Dockerfile ]; then hadolint Dockerfile; else echo "нет Dockerfile — пропуск"; fi
 
-echo "== фронт (типы и линт)"
-# Требует npm install в web/; без node_modules шаг пропускается, чтобы проверка
-# работала в окружении без установленных фронтовых зависимостей.
+echo "== миграции Postgres (squawk)"
+# Проверяются только миграции, ещё не попавшие в origin/main: историю не переписываем,
+# а вычитка уже смёрженных файлов не имеет смысла (их не изменить).
+if [ -x .venv-tools/bin/squawk ]; then
+  base="${DIFF_COVER_BASE:-origin/main}"
+  if git rev-parse --verify --quiet "$base" >/dev/null; then
+    latest="$(git merge-base "$base" HEAD)"
+    changed="$(git diff --name-only "$latest" -- 'app/src/main/resources/db/migration/*.sql')"
+    if [ -n "$changed" ]; then
+      # Правила, которые к текущей схеме неприменимы: DDL идёт через Flyway на пустой БД,
+      # партиционирования и многомиллионных таблиц нет, локи не конкурируют с трафиком.
+      # shellcheck disable=SC2086  # список файлов должен разбиться на аргументы
+      .venv-tools/bin/squawk \
+        --exclude=prefer-robust-stmts,require-concurrent-index-creation,prefer-bigint-over-int,ban-drop-constraint,constraint-missing-not-valid,require-concurrent-index-deletion,require-statement-timeout,require-lock-timeout \
+        $changed
+    else
+      echo "нет новых миграций — пропуск"
+    fi
+  else
+    echo "нет ветки $base — пропуск"
+  fi
+else
+  echo "нет .venv-tools/bin/squawk — пропуск"
+fi
+
+echo "== фронт (типы, линт, формат, мёртвый код, слои, мутации)"
+# Все инструменты — локальные devDependencies в web/ (npm install). Без node_modules
+# шаг пропускается, чтобы проверка работала в окружении без фронтовых зависимостей.
+# - typecheck     tsc --noEmit (типы)
+# - lint:oxlint   oxlint --deny-warnings (быстрый линт, Rust-движок)
+# - format:check  oxfmt --check (форматирование)
+# - knip          неиспользуемые файлы/экспорты/зависимости
+# - arch          dependency-cruiser: цикл, слои, висячие файлы
+# - mutate        StrykerJS: осмысленность тестов; медленный, поэтому по
+#                 умолчанию только предупреждением (MUTATE=1 — валит сборку)
 if [ -d web/node_modules ]; then
-  (cd web && npm run --silent typecheck && npm run --silent lint)
+  (cd web && npm run --silent typecheck)
+  (cd web && npm run --silent lint:oxlint)
+  (cd web && npm run --silent format:check)
+  (cd web && npm run --silent knip)
+  (cd web && npm run --silent arch)
+  if [ "${MUTATE:-0}" = "1" ]; then
+    (cd web && npm run --silent mutate)
+  else
+    (cd web && npm run --silent mutate || echo "мутационный балл ниже порога — предупреждение (MUTATE=1 для провала)")
+  fi
 else
   echo "web/node_modules нет — пропуск (cd web && npm install)"
 fi
@@ -51,6 +106,16 @@ if [ -d web/node_modules ] && [ -d "$HOME/Library/Caches/ms-playwright" ] \
   (cd web && npx playwright test --reporter=line)
 else
   echo "нет node_modules, браузеров Playwright или стенда — пропуск (cd web && npx playwright install)"
+fi
+
+echo "== покрытие изменённых строк Java (diff-cover)"
+# jacoco пишет XML из тестов app (нужен TEST_DB_URL), diff-cover сравнивает с origin/main
+# или веткой из DIFF_COVER_BASE. Без отчёта или инструмента шаг пропускается.
+if [ -x .venv-tools/bin/diff-cover ] && [ -f app/build/reports/jacoco/test/jacocoTestReport.xml ]; then
+  .venv-tools/bin/diff-cover app/build/reports/jacoco/test/jacocoTestReport.xml \
+    --compare-branch "${DIFF_COVER_BASE:-origin/main}" --fail-under "${DIFF_COVER_FAIL_UNDER:-0}"
+else
+  echo "нет .venv-tools/bin/diff-cover или jacoco-отчёта — пропуск (cd app && ./gradlew test jacocoTestReport)"
 fi
 
 echo "== архив агентских сессий (сборка в temp)"

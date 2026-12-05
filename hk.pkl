@@ -1,0 +1,26 @@
+// Хук — удобство, а не гейт: настоящий гейт в CI (.github/workflows/quality.yml).
+// hk нет в реестре mise; бинарь ставится в .tools/hk (см. docs/quality-gates/GAPS.md).
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+// Using a coding agent? See https://hk.jdx.dev/agents
+
+local linters = new Mapping {
+    ["gitleaks"] = Builtins.gitleaks
+    ["google_java_format"] = Builtins.google_java_format
+    ["lychee"] = Builtins.lychee
+    ["rumdl"] = Builtins.rumdl
+    ["rumdl_format"] = Builtins.rumdl_format
+    ["shellcheck"] = Builtins.shellcheck
+    ["typos"] = Builtins.typos
+}
+
+hooks {
+    ["pre-commit"] {
+        fix = true
+        stash = "git"
+        steps = linters
+    }
+    ["check"] {
+        steps = linters
+    }
+}

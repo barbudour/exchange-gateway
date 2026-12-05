@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
-export const APP_USER_KEY = "exchange.user";
+const APP_USER_KEY = "exchange.user";
 
 export type DemoUser = "ivan" | "ops";
 
@@ -22,10 +22,10 @@ export const test = base.extend<Exchange>({
     let seq = 0;
 
     const open = async (user: DemoUser) => {
-      await page.addInitScript(
-        ([key, value]) => window.localStorage.setItem(key, value),
-        [APP_USER_KEY, user] as const,
-      );
+      await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [
+        APP_USER_KEY,
+        user,
+      ] as const);
       await page.goto("/");
       await expect(page.locator(".topbar .user select")).toHaveValue(user);
     };
@@ -41,7 +41,11 @@ export const test = base.extend<Exchange>({
     };
 
     const switchTab = async (tab: "initiator" | "operator") => {
-      await page.locator(".topbar .tabs button", { hasText: tab === "initiator" ? "Инициатор" : "Оператор" }).click();
+      await page
+        .locator(".topbar .tabs button", {
+          hasText: tab === "initiator" ? "Инициатор" : "Оператор",
+        })
+        .click();
     };
 
     await use({ page, open, switchUser, switchTab, tag, title });

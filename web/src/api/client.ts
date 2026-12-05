@@ -40,16 +40,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (!res.ok) {
     const body = parsed as ApiError | null;
-    throw new ApiFailure(
-      res.status,
-      body,
-      body?.error ?? `HTTP ${res.status}`,
-    );
+    throw new ApiFailure(res.status, body, body?.error ?? `HTTP ${res.status}`);
   }
   return parsed as T;
 }
-
-export const DUPLICATE_MESSAGE = "похожее задание создано недавно";
 
 /** Достаёт id похожего задания из ответа 409 (или null, если его нет). */
 export function duplicateSource(e: unknown): string | null {
@@ -98,15 +92,14 @@ export const api = {
     request<import("./types").QueueRow[]>(
       `/api/operator/jobs${state ? `?state=${encodeURIComponent(state)}` : ""}`,
     ),
-  operatorJob: (id: string) =>
-    request<import("./types").JobDetail>(`/api/operator/jobs/${id}`),
+  operatorJob: (id: string) => request<import("./types").JobDetail>(`/api/operator/jobs/${id}`),
   retry: (id: string) =>
     request<{ outcome: string }>(`/api/operator/jobs/${id}/retry`, { method: "POST" }),
   declare: (id: string, reason: string) =>
-    request<{ internalState: string; declarations: number }>(
-      `/api/operator/jobs/${id}/declare`,
-      { method: "POST", body: JSON.stringify({ reason }) },
-    ),
+    request<{ internalState: string; declarations: number }>(`/api/operator/jobs/${id}/declare`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
   editContent: (id: string, title: string, payload: Record<string, string>) =>
     request<{ internalState: string; initiatorView: string; title: string }>(
       `/api/operator/jobs/${id}/content`,
@@ -114,7 +107,6 @@ export const api = {
     ),
   reconcile: (id: string) =>
     request<import("./types").ReconcileResponse>(`/api/operator/jobs/${id}/reconcile`),
-  divergences: () =>
-    request<import("./types").DivergencesResponse>("/api/operator/divergences"),
+  divergences: () => request<import("./types").DivergencesResponse>("/api/operator/divergences"),
   report: () => request<import("./types").ReportResponse>("/api/operator/report"),
 };

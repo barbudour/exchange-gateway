@@ -17,7 +17,12 @@ export async function makeApi(): Promise<APIRequestContext> {
 
 export async function createJob(
   page: Page,
-  body: { title: string; businessKey?: string; payload?: Record<string, string>; confirmDuplicate?: boolean },
+  body: {
+    title: string;
+    businessKey?: string;
+    payload?: Record<string, string>;
+    confirmDuplicate?: boolean;
+  },
 ): Promise<CreatedJob> {
   const res = await page.request.post("/api/initiator/jobs", {
     headers: { ...IVAN, "Content-Type": "application/json" },

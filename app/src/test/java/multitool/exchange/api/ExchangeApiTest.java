@@ -3,6 +3,7 @@ package multitool.exchange.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
+import multitool.exchange.TestDatabase;
 import multitool.exchange.domain.AppUser;
 import multitool.exchange.repo.AppUserRepository;
 import multitool.exchange.repo.DeliveryAttemptRepository;
@@ -36,6 +37,7 @@ class ExchangeApiTest {
 
   @org.springframework.test.context.DynamicPropertySource
   static void dataSource(org.springframework.test.context.DynamicPropertyRegistry registry) {
+    TestDatabase.register(registry);
     registry.add("emulator.base-url", () -> "http://localhost:9");
     registry.add("exchange.poll-delay-ms", () -> "3600000");
     registry.add("exchange.retry-delay-ms", () -> "3600000");

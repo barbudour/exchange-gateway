@@ -7,6 +7,10 @@ extend-exclude = [
     # `ue`, `Ba`, `Ot` — не слова, правка невозможна; исходники лежат в web/src
     # и проверяются отдельно (tsc + eslint в scripts/check.sh).
     "app/src/main/resources/static/**",
+    # Отчёты инструментов: HTML-репорт покрытия и мутаций — сгенерированные
+    # артефакты с инлайном исходников в разметке, исправлять их бессмысленно.
+    "web/coverage/**",
+    "web/reports/**",
 ]
 
 [default.extend-words]

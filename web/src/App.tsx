@@ -61,9 +61,7 @@ export function App() {
         </div>
       )}
 
-      <main className="content">
-        {tab === "initiator" ? <InitiatorPage /> : <OperatorPage />}
-      </main>
+      <main className="content">{tab === "initiator" ? <InitiatorPage /> : <OperatorPage />}</main>
 
       {denied && <div className="banner error">{denied}</div>}
       <footer className="foot">

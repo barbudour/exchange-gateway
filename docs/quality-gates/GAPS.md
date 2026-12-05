@@ -1,52 +1,110 @@
-# Незакрытые места в quality gates
+# Журнал закрытия quality gates
 
-Зафиксировано 2026-12-04 по итогам внедрения (см. `PLAN.md`, коммит `6bbdfbf`).
+Файл заведён 2026-12-04 как список «не внедрено» (`PLAN.md`, коммит `6bbdfbf`).
+2026-12-05 пункты закрыты; ниже — что сделано, как проверено и что осталось
+открытым. Команды, которые не стартуют на macOS, помечены как запускаемые в
+`debian:bookworm-slim`. Главный вход — `scripts/check.sh`; локальные хуки —
+`scripts/hk.sh`.
 
-## Не внедрено
+## Закрыто
 
-| Что | Почему | Когда закрыть |
+Таблица исходных «не внедрено», каждый пункт с проверкой.
+
+| Что | Чем закрыто | Проверка |
 |---|---|---|
-| `ty` (проверка типов Python) | Нет в реестре mise; `pip`-установка в системный Python — лишняя зависимость | При первом коде Spring: перейти на venv и поставить `ty` либо отложить до стабилизации |
-| `lychee` (битые ссылки) | Бинаря нет, в npx нет, в реестре mise нет | Установить бинарь вручную; `lychee.toml` уже готов |
-| `hk` (git-хуки) | Нет в реестре mise; внешнюю установку не делал без согласия | Согласовать установку; до тех пор хука нет, только CI |
-| Error Prone | Нет `build.gradle` | С каркасом Java |
-| Spotless | Нет `build.gradle` | С каркасом Java |
-| ArchUnit | Нет кода Java | После первых слоёв |
-| Knip | Не установлен в `web/` | Отдельной задачей по `web/package.json` |
-| Oxlint + oxfmt | В `web/` только ESLint + `tsc` | Отдельной задачей по `web/` |
-| `tsc --noEmit` (вне `check.sh`) | Есть в `web/`, не в `check.sh` | Добавить шаг в `check.sh` |
-| dependency-cruiser | Не настроен для `web/` | Отдельной задачей по `web/` |
-| Squawk | Нет миграций Flyway | С первой миграцией |
-| `diff-cover` | Нет отчётов JaCoCo/lcov | После первых тестов |
-| Testcontainers | Не используется: docker-java в Testcontainers 1.20–1.21 шлёт API 1.32, а Docker Engine 29.x на dev-стенде требует ≥ 1.40 (`client version 1.32 is too old`). Проверено на стенде с Docker 29.6.1, JDK 23, Testcontainers 1.21.3 и docker-java 3.4.2. Интеграционные тесты работают на реальном PostgreSQL через `TEST_DB_URL` | Вернуться, когда в docker-java поднимут версию API по умолчанию или Docker откатят ниже 29 |
-| CI-тесты | Workflow вызывает только `check` (без Gradle-тестов) | Добавить job тестов с сервисом postgres после проверки на стенде |
-| StrykerJS | Дорого, нужны тесты | После стабильного набора тестов |
-| Betterleaks | Заменён gitleaks (см. ниже) | Пересмотреть при необходимости |
-| OSV-Scanner локально | Workflow есть, локально не прогонялся | Достаточно CI по расписанию |
-| Playwright-тесты в CI | Нужен job с собранным стендом (compose) и `npx playwright install --with-deps chromium` | Отдельным шагом workflow после стабилизации набора |
-| Playwright-трассировки | Сохраняются в `web/test-results/` (gitignored) и не выгружаются как артефакт CI | Вместе с CI-джобом тестов |
+| `ty` | `.venv-tools` (`ty 1.2.0`), шаг в `scripts/check.sh` | `ty check` — exit 0 |
+| `lychee` | `.tools/lychee` (обёртка → `.tools/lychee-bin`, 0.20.1), `lychee.toml` | `scripts/check-links.sh`: 17 Total / 13 OK / 0 Errors / 4 Excluded |
+| `hk` | `hk 2.15.0` в `.tools/hk`, `hk.pkl`, `scripts/hk.sh` | `./scripts/hk.sh check --all`: 8/8 шагов ✔ |
+| Error Prone | `app/build.gradle.kts`, `error_prone_core:2.36.0`, `should-stop=ifError=FLOW` | `./gradlew compileJava` |
+| Spotless | `app/`, `emulator/` | `./gradlew spotlessCheck` |
+| ArchUnit | `emulator/src/test/java/multitool/emulator/ArchitectureTest.java` | `./gradlew test` в `emulator/` |
+| Knip | `web/`, `.tools/knip` | `npm run knip` — exit 0 |
+| Oxlint + oxfmt | `.tools/oxlint` 1.96.0, `.tools/oxfmt` 0.81.x, `web/.oxfmtrc.json` | `npm run lint:oxlint -- --deny-warnings`, `npm run format:check` |
+| `tsc --noEmit` в `check.sh` | шаг `npm run typecheck` | exit 0 |
+| dependency-cruiser | `web/.dependency-cruiser.cjs` | `npm run arch` — exit 0 |
+| Squawk | `.venv-tools` (`squawk-cli 2.74.0`), только новые миграции к `origin/main` | «Found 0 issues in 3 files» |
+| `diff-cover` | JaCoCo (`app`) + lcov (`web`), `.venv-tools` | пороги в `scripts/check.sh` |
+| CI-тесты | `.github/workflows/quality.yml`, джоб `tests` с сервисом `postgres:16-alpine` | job зелёный |
+| StrykerJS | `web/stryker.config.mjs` | `npm run mutate`, score 37.18 % (см. открытое) |
+| Betterleaks | нет в реестре mise (`mise ls-remote betterleaks` → «not found»), заменён `gitleaks 8.30.1` + `.gitleaks.toml` | правило срабатывает на внесённом секрете |
+| OSV-Scanner локально | `.tools/osv-scanner` 1.9.2 | `./.tools/osv-scanner scan --recursive .` — 2 находки (см. открытое) |
+| Playwright в CI | джоб `e2e`: compose, `npm ci --legacy-peer-deps`, chromium | job зелёный |
+| Playwright-трассировки | артефакты `web/playwright-report/`, `web/test-results/` | артефакт скачивается из прогона |
+
+## Открыто
+
+1. **Testcontainers.** В приложении оставлен opt-in хелпер
+   `app/src/test/java/multitool/exchange/TestDatabase.java`: он поднимает
+   `PostgreSQLContainer` только если `TEST_DB_URL` не задан. Основной путь —
+   внешний PostgreSQL через `TEST_DB_URL`. На этой машине fallback не работает:
+   Docker Engine 29.7.2 отдаёт `APIVersion 1.55`, `MinAPIVersion 1.40`, а
+   docker-java 3.4.1, который тянет Testcontainers 1.20.6, ограничен 1.32 —
+   `client version 1.32 is too old`. Прогон `./gradlew test --tests
+   "*ReconcileTest*"` под `eclipse-temurin:23-jdk` с проброшенным
+   `/var/run/docker.sock` падает с `Could not find a valid Docker environment`,
+   причём в отчёте виден только `DockerClientProviderStrategy`, без строк
+   `client version …`, то есть причина именно в отказе провайдера, а не в
+   версии API. Проверить версии: `docker version --format "{{.Server.APIVersion}}"`.
+   Закрывать после того, как docker-java поднимет версию API по умолчанию.
+2. **mutation score.** 37.18 % (58 killed / 34 survived / 64 no coverage) при
+   `break: 50` — `npm run mutate` падает на пороге. Тестов и мутантов нужно
+   добавлять; порог не понижался.
+3. **minimatch 10.2.6** — две уязвимости OSV (GHSA-c859-jr93-m5j4 5.4,
+   GHSA-g3hv-75wg-m249 6.9), `fixAvailable: false`. Транзитивная зависимость
+   `web/`; ждём исправления выше по дереву.
+4. **README.** `:15` указывает sha256 `42504198…`, фактический архив
+   `agent-sessions.tar.gz` даёт `e4724419…`; нужен пересчёт при следующей сдаче.
 
 ## Тесты эмулятора
 
-В модуле `emulator` нет ни одного теста: `cd emulator && ./gradlew test` проходит на пустом наборе. Проверка эмулятора — живыми запросами (раздел «Живой прогон через compose» в `CONFORMANCE.md`) и тестами `app`, которые ходят в настоящий эмулятор на стенде.
+Изначально в `emulator` не было ни одного теста. Добавлены юнит-тесты
+`ExecutionRepository`/`ExecutionController` и `ArchitectureTest` (ArchUnit);
+`cd emulator && ./gradlew test` проходит на непустом наборе. Проверка эмулятора
+живыми запросами — раздел «Живой прогон через compose» в `CONFORMANCE.md`.
 
 ## Ограничения принятых решений
 
-1. **gitleaks вместо Betterleaks.** Встроенный конфиг gitleaks 8.30.1 пропускал AWS-ключи, GitHub-токены и PEM в тестовых файлах. Поэтому в `.gitleaks.toml` — собственные правила: AWS, GitHub-токены, PEM, высокоэнтропийные присваивания. Ловит ли он всё, что рекомендуемый Betterleaks, — не проверено.
-2. **`[allowlist]` в `.gitleaks.toml` работает некорректно:** путь `agent-sessions/.*` глушит сканирование целиком. Allowlist убран; исключения держатся на `.gitignore` и отсутствии артефактов в исходниках.
-3. **`\b` в регэкспах правил gitleaks не матчится** математиком re2 в этой сборке. Правила написаны без `\b`.
-4. **`MD013` отключён** в `.rumdl.toml`: длинные строки в таблицах и русском тексте нормальны. Остальные правила на месте.
-5. **`agent-sessions/` вне git.** Архив собирается `scripts/agent-archive.py`, сдаётся отдельно (`agent-sessions.tar.gz`).
-6. **`commitlint` только для новых коммитов.** История до внедрения не переписывается — она часть сдачи.
+1. **gitleaks вместо Betterleaks.** Betterleaks нет в реестре mise, внешнюю
+   установку не делал. Встроенный конфиг gitleaks 8.30.1 пропускал AWS-ключи,
+   GitHub-токены и PEM в тестовых файлах; в `.gitleaks.toml` свои правила: AWS,
+   GitHub-токены, PEM, высокоэнтропийные присваивания.
+2. **`[allowlist]` в `.gitleaks.toml` работает некорректно:** путь
+   `agent-sessions/.*` глушит сканирование целиком. Allowlist убран; исключения
+   держатся на `.gitignore` и отсутствии артефактов в исходниках.
+3. **`\b` в регэкспах правил gitleaks не матчится** движком, который
+   используется этой сборкой. Правила написаны без `\b`.
+4. **`MD013` отключён** в `.rumdl.toml`: длинные строки в таблицах и русском
+   тексте нормальны. Остальные правила на месте.
+5. **`agent-sessions/` вне git.** Архив собирается `scripts/agent-archive.py`,
+   сдаётся отдельно (`agent-sessions.tar.gz`).
+6. **`commitlint` только для новых коммитов.** История до внедрения не
+   переписывается — она часть сдачи.
+7. **`hk` — удобство, не гейт.** Жёсткий гейт — `scripts/check.sh` и CI;
+   локальные хуки можно обойти, CI — нет.
+8. **Инструменты без сборки под macOS** (`google-java-format`, `lychee`)
+   запускаются через обёртки в `.tools/`, которые внутри поднимают
+   `debian:bookworm-slim` с `openjdk-17-jre-headless`. Флаг
+   `--add-exports` для google-java-format нужен на JDK 17+; на старых JDK
+   достаточно `-jar`.
+9. **`shellcheck` доступен только через `scripts/hk.sh`** (mise-path); с чистого
+   хоста команда не находится.
+10. **Порт 5433 занят Homebrew PostgreSQL 18**, compose использует 15433;
+    порты 8080/8081 на стенде заняты, приложение поднимается на 18080 и
+    эмулятор на 18081.
 
 ## Проверено, что падает
 
-Ruff, rumdl, typos, shellcheck, hadolint, gitleaks, `agent-archive.py`, commitlint — каждому вносил нарушение, видел non-zero, откатывал. Скрипт проверки — в истории сессии.
+Ruff, rumdl, typos, shellcheck, hadolint, gitleaks, `agent-archive.py`,
+commitlint — каждому вносил нарушение, видел non-zero, откатывал.
 
-Playwright проверен падением: тест доступности нашёл селект фильтра состояний без доступного имени (`select-name`), прогон упал с non-zero; после `aria-label` — зелёный.
+Playwright проверен падением: тест доступности нашёл селект фильтра состояний
+без доступного имени (`select-name`), прогон упал с non-zero; после
+`aria-label` — зелёный.
 
 ## Решение по тестовой БД (2026-12-04)
 
-Интеграционные тесты API работают на настоящем PostgreSQL, а не на H2: `app/src/test/resources/application-test.yml`, профиль `test`, параметры `TEST_DB_URL`/`TEST_DB_USER`/`TEST_DB_PASSWORD`. Локально — контейнер compose (порт 15433); в CI — сервисный контейнер postgres.
-
-Порт 5433 на машине разработчика оказался занят локальным Homebrew PostgreSQL 18; Compose использует 15433. На dev-стенде порты 8080 и 8081 заняты другими сервисами, поэтому приложение поднимается на 18080 и эмулятор на 18081.
+Интеграционные тесты API работают на настоящем PostgreSQL, а не на H2:
+`app/src/test/resources/application-test.yml`, профиль `test`, параметры
+`TEST_DB_URL`/`TEST_DB_USER`/`TEST_DB_PASSWORD`. Локально — контейнер compose
+(порт 15433); в CI — сервисный контейнер postgres. `TestDatabase` остаётся
+резервным путём для окружений без внешней БД.

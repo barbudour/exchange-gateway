@@ -1,7 +1,5 @@
 package multitool.emulator.api;
 
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -34,8 +32,6 @@ public class ExecutionController {
   private final ExecutionRepository executions;
   private final ScenarioRepository scenarios;
   private final ResultOutboxRepository outbox;
-
-  @PersistenceContext private EntityManager em;
 
   public ExecutionController(
       ExecutionRepository executions, ScenarioRepository scenarios, ResultOutboxRepository outbox) {
@@ -187,8 +183,7 @@ public class ExecutionController {
   }
 
   private long nextSeqn() {
-    return ((Number) em.createNativeQuery("SELECT nextval('accepted_seqn_seq')").getSingleResult())
-        .longValue();
+    return executions.nextAcceptedSeqn();
   }
 
   private static void sleep(int ms) {

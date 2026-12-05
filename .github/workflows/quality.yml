@@ -23,6 +23,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Зависимости фронта
+        working-directory: web
+        run: npm ci --legacy-peer-deps
       - name: Все проверки
         run: bash scripts/check.sh
 
@@ -59,3 +64,42 @@ jobs:
       - name: Тесты emulator
         working-directory: emulator
         run: ./gradlew --no-daemon test
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Стенд compose
+        run: docker compose up -d --build --wait
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Зависимости фронта
+        working-directory: web
+        run: npm ci --legacy-peer-deps
+      - name: Браузер для Playwright
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: E2E и доступность
+        working-directory: web
+        env:
+          CI: "true"
+          E2E_BASE_URL: http://localhost:8080
+        run: npx playwright test
+      - name: Трассировки и отчёт
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 7
+      - name: Логи стенда
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - name: Остановка стенда
+        if: always()
+        run: docker compose down -v

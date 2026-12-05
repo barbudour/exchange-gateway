@@ -1,11 +1,6 @@
-export type InitiatorView =
-  | "SENDING"
-  | "DONE"
-  | "NEEDS_ACTION"
-  | "FAILED"
-  | "AWAITING_RESULT";
+type InitiatorView = "SENDING" | "DONE" | "NEEDS_ACTION" | "FAILED" | "AWAITING_RESULT";
 
-export type InternalState =
+type InternalState =
   | "ACCEPTED"
   | "IN_PROCESS"
   | "EXECUTED"
@@ -13,9 +8,9 @@ export type InternalState =
   | "ACTION_REQUIRED"
   | "PERMANENT_ERROR";
 
-export type AttemptState = "SENDING" | "ACCEPTED" | "FAILED" | "UNKNOWN";
+type AttemptState = "SENDING" | "ACCEPTED" | "FAILED" | "UNKNOWN";
 
-export type ErrorKind = "" | "TEMPORARY" | "PERMANENT" | "CONTENT_REJECTED" | "MALFORMED";
+type ErrorKind = "" | "TEMPORARY" | "PERMANENT" | "CONTENT_REJECTED" | "MALFORMED";
 
 export interface JobView {
   id: string;
@@ -26,12 +21,12 @@ export interface JobView {
   updatedAt: string;
 }
 
-export interface HistoryRow {
+interface HistoryRow {
   at: string;
   text: string;
 }
 
-export interface AttemptShort {
+interface AttemptShort {
   at: string;
   state: string;
 }
@@ -50,7 +45,7 @@ export interface QueueRow {
   updatedAt: string;
 }
 
-export interface OperatorAttempt {
+interface OperatorAttempt {
   deliveryId: string;
   state: AttemptState;
   errorKind: ErrorKind;
@@ -58,13 +53,13 @@ export interface OperatorAttempt {
   attemptedAt: string;
 }
 
-export interface OperatorEvent {
+interface OperatorEvent {
   kind: string;
   actor: string;
   at: string;
 }
 
-export interface OperatorDeclaration {
+interface OperatorDeclaration {
   operator: string;
   reason: string;
   at: string;
