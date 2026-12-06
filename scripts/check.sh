@@ -21,26 +21,45 @@ npx --yes rumdl check specs CONTEXT.md docs
 
 echo "== typos"
 # typos/gitleaks/shellcheck ставит mise; вне mise-окружения берём бинари из дерева инсталлов.
-mise_bin() {
-  local found
-  found="$(find "$HOME/.local/share/mise/installs/$1" -maxdepth 3 -name "$1" -type f 2>/dev/null | head -1)"
+# Порядок поиска: PATH → .tools/<имя> (локальные бинари, имя файла равно имени бинаря) →
+# дерево installs mise (в том числе вложенные версии вида shellcheck/0.12.0/shellcheck).
+# Если бинаря нет нигде — шаг падает явной ошибкой, а не «command not found» на строке.
+tool_bin() {
+  local tool="$1" found
+  if command -v "$tool" >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ -x ".tools/$tool" ]; then
+    PATH="$PWD/.tools:$PATH"
+    export PATH
+    return 0
+  fi
+  found="$(find "$HOME/.local/share/mise/installs/$tool" -maxdepth 4 -name "$tool" -type f 2>/dev/null | head -1)"
   if [ -n "$found" ]; then
     case "$(dirname "$found")" in
       *:*) ;;
       *) PATH="$(dirname "$found"):$PATH" ;;
     esac
     export PATH
+    return 0
   fi
+  return 1
 }
-for tool in typos shellcheck gitleaks; do
-  command -v "$tool" >/dev/null 2>&1 || mise_bin "$tool"
-done
+require_tool() {
+  tool_bin "$1" || {
+    echo "error: нет $1 — поставь mise (mise install) или положи бинарь в .tools/$1" >&2
+    exit 1
+  }
+}
+require_tool typos
 typos .
 
 echo "== shellcheck"
+require_tool shellcheck
 shellcheck scripts/*.sh
 
 echo "== secrets (gitleaks)"
+require_tool gitleaks
 gitleaks dir . --config .gitleaks.toml --redact --exit-code 1 --no-banner
 
 echo "== ссылки в документации (lychee)"
@@ -49,7 +68,13 @@ echo "== ссылки в документации (lychee)"
 ./scripts/check-links.sh
 
 echo "== Dockerfile (hadolint)"
-if [ -f Dockerfile ]; then hadolint Dockerfile; else echo "нет Dockerfile — пропуск"; fi
+if [ ! -f Dockerfile ]; then
+  echo "нет Dockerfile — пропуск"
+elif tool_bin hadolint; then
+  hadolint Dockerfile
+else
+  echo "hadolint нет — пропуск (mise install или .tools/hadolint)"
+fi
 
 echo "== миграции Postgres (squawk)"
 # Проверяются только миграции, ещё не попавшие в origin/main: историю не переписываем,
@@ -74,6 +99,32 @@ if [ -x .venv-tools/bin/squawk ]; then
   fi
 else
   echo "нет .venv-tools/bin/squawk — пропуск"
+fi
+
+# mise.toml закрепляет node = "24": в чистой оболочке PATH может вести на другую версию
+# (node 23 не поддерживается dependency-cruiser). Берём нужную версию из дерева mise.
+node_cfg="$(sed -n 's/^node *= *"\(.*\)"/\1/p' mise.toml 2>/dev/null | head -1)"
+node_major="$(node -v 2>/dev/null | sed 's/^v\([0-9]*\).*/\1/')"
+if [ -n "$node_cfg" ] && [ "$node_cfg" != "$node_major" ]; then
+  # В дереве mise бинарь лежит и в <версии>/bin/node, и в <точная-версия>/bin/node:
+  # берём известные места, а find оставлен для вложенных установок.
+  node_found=""
+  for candidate in "$HOME/.local/share/mise/installs/node/$node_cfg/bin/node" \
+    "$HOME/.local/share/mise/installs/node/$node_cfg"/*/bin/node; do
+    if [ -f "$candidate" ]; then
+      node_found="$candidate"
+      break
+    fi
+  done
+  if [ -z "$node_found" ]; then
+    node_found="$(find "$HOME/.local/share/mise/installs/node/$node_cfg" \
+      -type f -path '*/bin/node' 2>/dev/null | head -1)"
+  fi
+  if [ -n "$node_found" ]; then
+    PATH="$(dirname "$node_found"):$PATH"
+    export PATH
+    echo "node $(node -v) из дерева mise (mise.toml: $node_cfg)"
+  fi
 fi
 
 echo "== фронт (типы, линт, формат, мёртвый код, слои, мутации)"
