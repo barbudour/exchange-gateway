@@ -4,15 +4,15 @@
 локальный эмулятор, получает результат и показывает обе стороны — инициатору и
 оператору.
 
-Итоговый коммит: `479ca27`
-(`docs: сверить хеш итогового коммита в README с HEAD`;
-HEAD несёт исправленный отчёт о соответствии, сквозную проверку
-`scripts/e2e.py` и Playwright-набор `web/e2e/`).
+Итоговый коммит: `bd36f74`
+(`test(web): cover api client and raise mutation score to 73%`;
+HEAD несёт тест независимости эмулятора `scripts/independence-check.py`,
+самодостаточный `scripts/check.sh` и прогон мутационного тестирования).
 Правка расхождений: `795e909`; ключ инициатора в API: `644ed34`; оператор: `8e8866a`;
 порядок результатов: `97231b1`; архив сессий: `a314d2c`; итог #3 и README: `3481d7c`;
 разделение 401 и 403: `6960a39`; новый README: `0b144b6`; переживание перезапуска:
 `ff2f23d`; правка отчёта о соответствии: `8b964e7`.
-Хеш архива сессий: `b4c6bf575fdfcb59173a5d11dcec7850da5a395f2ca5fed6e1171668582a222e`.
+Хеш архива сессий: `34b5ae1159db3b5d0188ade8e8cc7f8e1742734297dbeee571d613e0e2efd0b3`.
 
 ## Какую проблему решает
 
@@ -78,9 +78,9 @@ python3 scripts/e2e.py        # сквозной сценарий на живо�
 ### Автоматические проверки
 
 ```bash
-cd app && ./gradlew spotlessCheck test      # 30 тестов, реальный PostgreSQL
+cd app && ./gradlew spotlessCheck test      # 43 теста, реальный PostgreSQL
 cd ../emulator && ./gradlew spotlessCheck test
-mise exec -- ./scripts/check.sh             # Ruff, rumdl, typos, shellcheck, gitleaks, hadolint, Playwright
+./scripts/check.sh                          # Ruff, rumdl, typos, shellcheck, gitleaks, hadolint, Playwright
 ```
 
 Тесты ходят в настоящий PostgreSQL через `TEST_DB_URL` (по умолчанию
@@ -217,5 +217,5 @@ axe (`@axe-core/playwright`, WCAG 2.0/2.1 A и AA) на трёх экранах 
 пользователю и статистика — внутри; инструкция чтения в `ARCHIVE-README.md` архива.
 
 - Репозиторий: `git@github.com:barbudour/test-task.git`, ветка `main`.
-- Полный хеш итогового коммита: `479ca27b1fd85e2243680a86ec9e6cd4c8479ec5`.
-- Хеш архива `agent-sessions.tar.gz` (sha256): `b4c6bf575fdfcb59173a5d11dcec7850da5a395f2ca5fed6e1171668582a222e`.
+- Полный хеш итогового коммита: `bd36f74154e93a5078ccc82194359e7bb8a49eec`.
+- Хеш архива `agent-sessions.tar.gz` (sha256): `34b5ae1159db3b5d0188ade8e8cc7f8e1742734297dbeee571d613e0e2efd0b3`.
