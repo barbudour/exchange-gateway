@@ -25,7 +25,7 @@
 | Squawk | `.venv-tools` (`squawk-cli 2.74.0`), только новые миграции к `origin/main` | «Found 0 issues in 3 files» |
 | `diff-cover` | JaCoCo (`app`) + lcov (`web`), `.venv-tools` | пороги в `scripts/check.sh` |
 | CI-тесты | `.github/workflows/quality.yml`, джоб `tests` с сервисом `postgres:16-alpine` | job зелёный |
-| StrykerJS | `web/stryker.config.mjs` | `npm run mutate`, score 37.18 % (см. открытое) |
+| StrykerJS | `web/stryker.config.mjs` | `npm run mutate`, score 73.08 % (порог `break: 50` пройден) |
 | Betterleaks | нет в реестре mise (`mise ls-remote betterleaks` → «not found»), заменён `gitleaks 8.30.1` + `.gitleaks.toml` | правило срабатывает на внесённом секрете |
 | OSV-Scanner локально | `.tools/osv-scanner` 1.9.2 | `./.tools/osv-scanner scan --recursive .` — 2 находки (см. открытое) |
 | Playwright в CI | джоб `e2e`: compose, `npm ci --legacy-peer-deps`, chromium | job зелёный |
@@ -33,13 +33,19 @@
 
 ## Открыто
 
-1. **mutation score.** 37.18 % (58 killed / 34 survived / 64 no coverage) при
-   `break: 50` — `npm run mutate` падает на пороге. Тестов и мутантов нужно
-   добавлять; порог не понижался. Первые кандидаты — `web/src/api/client.ts`
-   (обработка ошибок и `useAsync`, `web/src/api/client.ts:22-60`) и
-   `web/src/components/StateBadge.tsx` (сопоставление статуса и цвета);
-   страницы `OperatorPage`/`InitiatorPage` покрывать после них — их мутанты
-   чаще выживают из-за асинхронного рендера, а не из-за отсутствия тестов.
+1. **mutation score — частично закрыто.** Было 37.18 % (58 killed / 34 survived
+   / 64 no coverage), стало 80.28 % по покрытому и 73.08 % общий
+   (114 killed / 28 survived / 14 no coverage, 156 мутантов) при `break: 50` —
+   `npm run mutate` порог проходит. Добавлены тесты
+   `web/src/api/__tests__/client.test.ts` (27 кейсов): `request` (заголовки,
+   `X-User`, `Content-Type`, query, ошибки 401/403/404/409/400/418, пустое и
+   не-JSON тело), `duplicateSource`, `describeFailure`, `setUser`/`getCreds`.
+   Остаток: 28 survived и 14 no coverage — в `web/src/lib/useAsync.ts`
+   (флаги `alive` при размонтировании, инкремент `tick`) и в ветках
+   `client.ts`, не достижимых без страниц. Следующие кандидаты —
+   `web/src/components/StateBadge.tsx` (сопоставление статуса и цвета) и
+   страницы `OperatorPage`/`InitiatorPage`; их мутанты чаще выживают
+   из-за асинхронного рендера, а не из-за отсутствия тестов.
 2. **Testcontainers.** В приложении оставлен opt-in хелпер
    `app/src/test/java/multitool/exchange/TestDatabase.java`: он поднимает
    `PostgreSQLContainer` только если `TEST_DB_URL` не задан. Основной путь —
@@ -71,8 +77,9 @@
   Добавлен `overrides` в `web/package.json:50-52`:
   `"minimatch@>=7.0.0 <11.0.0": "^11.0.10"`. Проверено: `npm ls minimatch`
   даёт `11.0.10` под Stryker, `npm audit` больше не содержит minimatch,
-  `npx stryker run` проходит (37.18 %, падает только на пороге `break: 50`,
-  см. п. 1), `vitest` 15/15, `knip`, `oxlint`, `depcruise`, `tsc` — чисто.
+  `npx stryker run` проходит (тогда 37.18 %, падал только на пороге
+  `break: 50`, см. п. 1), `vitest` 15/15, `knip`, `oxlint`, `depcruise`,
+  `tsc` — чисто.
   `npm ci --legacy-peer-deps` на чистой копии ставит 11.0.10 воспроизводимо.
 - **README / sha256 архива сессий.** Пересобран `agent-sessions.tar.gz`,
   хеши в `README.md:15` и `README.md:221` совпадают с файлом:
