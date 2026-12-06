@@ -49,7 +49,7 @@
 | Расхождение не исправляется автоматически, но остаётся след | `docs/adr/0003-emulator-source-of-truth.md:17` | `app/src/main/java/multitool/exchange/exchange/ExchangeService.java:229-238` — состояние задания не меняется, при `divergence` пишется событие `RECONCILED` с обоими числами | **исправлено #10** |
 | Порядок применения результатов — по последнему пришедшему (D04) | `docs/adr/0005-received-order-and-rejected-precedence.md` | `app/src/main/java/multitool/exchange/exchange/ExchangeService.java` (`received_at` + `incomingSeq`), `app/src/main/resources/db/migration/V3__inbound_result_seq_not_unique.sql` | **исправлено #3** (ADR 0003 в части порядка замещён) |
 | Сценарии репродуцируются состоянием эмулятора, а не флагами приложения | `docs/adr/0003-emulator-source-of-truth.md:24` | `emulator/src/main/java/multitool/emulator/api/ExecutionController.java:61-67`, `:81`, `:94` (`NORMAL/UNAVAILABLE/DELAY/CONTENT_REJECT/LOSE_RESPONSE_AFTER_EXECUTION`) | соответствует |
-| Тест независимости: журнал эмулятора при остановленном `app` | `docs/adr/0003-emulator-source-of-truth.md:25` | автоматизированного теста нет; вручную в этом аудите не воспроизводился | не проверено |
+| Тест независимости: журнал эмулятора при остановленном `app` | `docs/adr/0003-emulator-source-of-truth.md:25` | `scripts/independence-check.py` — `docker compose stop app`, `POST /executions` в обход приложения, `docker compose start app`, затем сверка | соответствует |
 
 ## 4. Маппинг вводных D01–D08
 
@@ -122,7 +122,12 @@
 
 ## 7. Что не проверено
 
-- Тест независимости из ADR 0003 (остановить `app`, дать эмулятору исполнить, перезапустить) — вручную не воспроизводился.
+- Тест независимости из ADR 0003 воспроизведён: `scripts/independence-check.py` (18 проверок) и
+  `scripts/independence-check.py --negative-control` (12 проверок) проходят на стенде. Скрипт
+  останавливает сервис `app` через `docker compose stop app`, отправляет исполнение прямо в
+  эмулятор по тому же `business_key` (ожидается `duplicate=true`), поднимает `app` и сверяет
+  `executedCount`, `resultsReceived` и `divergence`. Ограничение: нужен docker CLI и доступ к
+  `docker compose` того проекта, что поднят на проверяемых портах.
 - Поведение при перезапуске `app` с незавершёнными `SENDING`-попытками: сам перезапуск процесса на стенде не воспроизводился, но его последствия проверены тестом — `ReconcileTest.unfinishedAttemptKeepsDeliveryIdAndAcceptsLateResult` (попытка остаётся в `SENDING` с тем же `deliveryId`, результат применяется к заданию).
 - Очередь разбирательства расхождений для оператора: проверено живым запросом (`GET /api/operator/divergences` → 200, `{"count":0,"divergences":[]}`); наполнение очереди при реальном расхождении покрыто тестом `ReconcileTest.executedWithoutResponseIsDivergence`, но вручную на стенде расхождение не воспроизводилось.
 - `./scripts/check.sh` без окружения `mise` падает на `typos` (`line 14: typos: command not found`): инструмент объявлен в `mise.toml`, но не в `PATH` оболочки. Полный прогон — только через `mise exec -- ./scripts/check.sh`.
