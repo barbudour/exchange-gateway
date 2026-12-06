@@ -33,27 +33,50 @@
 
 ## Открыто
 
-1. **Testcontainers.** В приложении оставлен opt-in хелпер
+1. **mutation score.** 37.18 % (58 killed / 34 survived / 64 no coverage) при
+   `break: 50` — `npm run mutate` падает на пороге. Тестов и мутантов нужно
+   добавлять; порог не понижался. Первые кандидаты — `web/src/api/client.ts`
+   (обработка ошибок и `useAsync`, `web/src/api/client.ts:22-60`) и
+   `web/src/components/StateBadge.tsx` (сопоставление статуса и цвета);
+   страницы `OperatorPage`/`InitiatorPage` покрывать после них — их мутанты
+   чаще выживают из-за асинхронного рендера, а не из-за отсутствия тестов.
+2. **Testcontainers.** В приложении оставлен opt-in хелпер
    `app/src/test/java/multitool/exchange/TestDatabase.java`: он поднимает
    `PostgreSQLContainer` только если `TEST_DB_URL` не задан. Основной путь —
-   внешний PostgreSQL через `TEST_DB_URL`. На этой машине fallback не работает:
-   Docker Engine 29.7.2 отдаёт `APIVersion 1.55`, `MinAPIVersion 1.40`, а
-   docker-java 3.4.1, который тянет Testcontainers 1.20.6, ограничен 1.32 —
-   `client version 1.32 is too old`. Прогон `./gradlew test --tests
-   "*ReconcileTest*"` под `eclipse-temurin:23-jdk` с проброшенным
-   `/var/run/docker.sock` падает с `Could not find a valid Docker environment`,
-   причём в отчёте виден только `DockerClientProviderStrategy`, без строк
-   `client version …`, то есть причина именно в отказе провайдера, а не в
-   версии API. Проверить версии: `docker version --format "{{.Server.APIVersion}}"`.
-   Закрывать после того, как docker-java поднимет версию API по умолчанию.
-2. **mutation score.** 37.18 % (58 killed / 34 survived / 64 no coverage) при
-   `break: 50` — `npm run mutate` падает на пороге. Тестов и мутантов нужно
-   добавлять; порог не понижался.
-3. **minimatch 10.2.6** — две уязвимости OSV (GHSA-c859-jr93-m5j4 5.4,
-   GHSA-g3hv-75wg-m249 6.9), `fixAvailable: false`. Транзитивная зависимость
-   `web/`; ждём исправления выше по дереву.
-4. **README.** `:15` указывает sha256 `42504198…`, фактический архив
-   `agent-sessions.tar.gz` даёт `e4724419…`; нужен пересчёт при следующей сдаче.
+   внешний PostgreSQL через `TEST_DB_URL`, он и проверяется в `check.sh` и CI.
+   Fallback на этой машине не работает: Engine 29.7.2 отдаёт
+   `APIVersion 1.55` (`docker version --format "server={{.Server.APIVersion}}"`),
+   а docker-java 3.4.1 из кэша Gradle (`com.github.docker-java/docker-java-api`
+   и `-transport-zerodep`, обе 3.4.1; их тянет `testcontainers:1.21.3`,
+   `app/build.gradle.kts:26`) объявляет максимум 1.32 — провайдер падает с
+   `client version 1.32 is too old` / `Could not find a valid Docker environment`.
+   Проверено `./gradlew test --tests "*ReconcileTest*"` под
+   `eclipse-temurin:23-jdk` с проброшенным `/var/run/docker.sock`.
+   Закрывать после того, как docker-java поднимет версию API по умолчанию;
+   до этого Testcontainers остаётся opt-in и на путь сборки не влияет.
+3. **minimatch внутри `eslint@8`.** `npm audit` даёт 7 moderate через
+   `eslint → file-entry-cache → flat-cache → rimraf → glob → minimatch@3.1.5`
+   и `qs` в `typed-rest-client`. Это дерево линтера на npm 8-й ветки;
+   исправление требует мажорного перехода на `eslint@9` (flat config,
+   перевыпуск `.eslintrc`), что меняет весь набор линт-гейтов. Отложено
+   сознательно: уязвимость затрагивает шаблоны глобов в dev-инструменте,
+   не рантайм собранного приложения. Плановое закрытие — вместе с миграцией
+   на ESLint 9.
+
+Закрыто в этой итерации (было в «Открыто»):
+
+- **minimatch 10.2.6 (GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249).** Обе
+  уязвимости жили в дереве `@stryker-mutator/core@10.1.1`, который требует
+  `minimatch ~10.2.4`; исправленных 10.x не выпущено, `fixAvailable: false`.
+  Добавлен `overrides` в `web/package.json:50-52`:
+  `"minimatch@>=7.0.0 <11.0.0": "^11.0.10"`. Проверено: `npm ls minimatch`
+  даёт `11.0.10` под Stryker, `npm audit` больше не содержит minimatch,
+  `npx stryker run` проходит (37.18 %, падает только на пороге `break: 50`,
+  см. п. 1), `vitest` 15/15, `knip`, `oxlint`, `depcruise`, `tsc` — чисто.
+  `npm ci --legacy-peer-deps` на чистой копии ставит 11.0.10 воспроизводимо.
+- **README / sha256 архива сессий.** Пересобран `agent-sessions.tar.gz`,
+  хеши в `README.md:15` и `README.md:221` совпадают с файлом:
+  `b4c6bf575fdfcb59173a5d11dcec7850da5a395f2ca5fed6e1171668582a222e`.
 
 ## Тесты эмулятора
 
@@ -91,6 +114,14 @@
 10. **Порт 5433 занят Homebrew PostgreSQL 18**, compose использует 15433;
     порты 8080/8081 на стенде заняты, приложение поднимается на 18080 и
     эмулятор на 18081.
+11. **Gradle-задачи в `debian:bookworm-slim` не запускаются.** Обёртки для
+    `google-java-format` и `lychee` живут в этом образе, но сам Gradle в нём
+    не работает: `app/build.gradle.kts:10-11` требует тулчейн Java 23, а в
+    bookworm есть только `openjdk-17-jre-headless` (пакета
+    `openjdk-23-jdk-headless` нет). Проверено дебагом задачи
+    `:dependencyInsight` в образе — она падает с `Cannot find a Java
+    installation … matching {languageVersion=23}`. Gradle гонять под
+    `eclipse-temurin:23-jdk`; bookworm оставить только для чистых JAR.
 
 ## Проверено, что падает
 

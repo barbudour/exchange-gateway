@@ -11,7 +11,11 @@ export default defineConfig({
   timeout: 20_000,
   expect: { timeout: 7_000 },
   reporter: process.env.CI
-    ? [["list"], ["html", { outputFolder: "playwright-report", open: "never" }], ["json", { outputFile: "test-results/report.json" }]]
+    ? [
+        ["list"],
+        ["html", { outputFolder: "playwright-report", open: "never" }],
+        ["json", { outputFile: "test-results/report.json" }],
+      ]
     : [["list"]],
   outputDir: "test-results",
   use: {
