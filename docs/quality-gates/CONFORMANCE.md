@@ -130,7 +130,8 @@
   `docker compose` того проекта, что поднят на проверяемых портах.
 - Поведение при перезапуске `app` с незавершёнными `SENDING`-попытками: сам перезапуск процесса на стенде не воспроизводился, но его последствия проверены тестом — `ReconcileTest.unfinishedAttemptKeepsDeliveryIdAndAcceptsLateResult` (попытка остаётся в `SENDING` с тем же `deliveryId`, результат применяется к заданию).
 - Очередь разбирательства расхождений для оператора: проверено живым запросом (`GET /api/operator/divergences` → 200, `{"count":0,"divergences":[]}`); наполнение очереди при реальном расхождении покрыто тестом `ReconcileTest.executedWithoutResponseIsDivergence`, но вручную на стенде расхождение не воспроизводилось.
-- `./scripts/check.sh` без окружения `mise` падает на `typos` (`line 14: typos: command not found`): инструмент объявлен в `mise.toml`, но не в `PATH` оболочки. Полный прогон — только через `mise exec -- ./scripts/check.sh`.
+- `./scripts/check.sh` в оболочке без активации `mise` проверен: `tool_bin()` ищет бинарь в `PATH`, затем в `.tools/`, затем в дереве `mise installs`, а `node` выбирается по `mise.toml`. Прежний дефект (`line 14: typos: command not found`) закрыт; повторён в `env -i`-оболочке — итог `OK`.
+- `diff-cover` в агрегатном прогоне не сверяет порог: базы `origin/main` в репозитории нет, шаг пишет «No lines with coverage information». Покрытие подтверждается мутационным прогоном StrykerJS (73 % общий, 80 % по покрытому коду).
 
 ## 8. Итоговая проверка
 
@@ -138,13 +139,13 @@
 
 | Проверка | Команда | Результат |
 | --- | --- | --- |
-| Тесты `app` | `cd app && ./gradlew test` | `BUILD SUCCESSFUL`, 42 теста, 0 падений (`ExchangeApiTest` 18, `ReconcileTest` 10, `JobTransitionsTest` 10, `DeliveryWorkerTest` 4) |
+| Тесты `app` | `cd app && ./gradlew spotlessCheck test` | `BUILD SUCCESSFUL`, 43 теста, 0 падений (`ExchangeApiTest` 18, `ReconcileTest` 11, `JobTransitionsTest` 10, `DeliveryWorkerTest` 4) |
 | Форматирование `app` | `cd app && ./gradlew spotlessCheck` | без нарушений |
 | Тесты `emulator` | `cd emulator && ./gradlew test` | в модуле нет ни одного теста — `build/test-results/` пуст; эмулятор проверяется живыми запросами (см. ниже) |
 | Форматирование `emulator` | `cd emulator && ./gradlew spotlessCheck` | без нарушений |
-| Скрипты качества | `mise exec -- ./scripts/check.sh` | Ruff check, Ruff format, rumdl (11 файлов), `typos`, `shellcheck`, `gitleaks` (no leaks), hadolint (Dockerfile нет — пропуск), сборка архива сессий — без замечаний |
+| Скрипты качества | `./scripts/check.sh` (в `env -i` оболочке без активации mise) | ruff, ruff format, `ty`, rumdl, `typos`, `shellcheck`, `gitleaks` (no leaks), `lychee` (17 OK / 4 excluded), hadolint и squawk — пропуск (нет `Dockerfile` и `*.sql`), `node v24.18.0` из дерева mise, dependency-cruiser (12 модулей, 0 нарушений), Stryker (156 мутантов, 73 %), Playwright 16/16, сборка архива — итог `OK` |
 
-Перепроверить после правок: `cd app && ./gradlew spotlessCheck test`, `cd emulator && ./gradlew spotlessCheck test`, `mise exec -- ./scripts/check.sh`.
+Перепроверить после правок: `cd app && ./gradlew spotlessCheck test`, `cd emulator && ./gradlew spotlessCheck test`, `./scripts/check.sh`.
 
 ### Живой прогон через compose (app 8080, emulator 8081, postgres 15433)
 

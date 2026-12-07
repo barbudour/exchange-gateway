@@ -4,10 +4,11 @@
 локальный эмулятор, получает результат и показывает обе стороны — инициатору и
 оператору.
 
-Итоговый коммит: `bd36f74`
-(`test(web): cover api client and raise mutation score to 73%`;
-HEAD несёт тест независимости эмулятора `scripts/independence-check.py`,
-самодостаточный `scripts/check.sh` и прогон мутационного тестирования).
+Итоговый коммит: `__COMMIT__`
+(`__SUBJECT__`;
+до него: тест независимости эмулятора `scripts/independence-check.py`,
+самодостаточный `scripts/check.sh`, сверенный README и пересобранный архив
+сессий). Контрольный список сдачи — [SUBMISSION.md](SUBMISSION.md).
 Правка расхождений: `795e909`; ключ инициатора в API: `644ed34`; оператор: `8e8866a`;
 порядок результатов: `97231b1`; архив сессий: `a314d2c`; итог #3 и README: `3481d7c`;
 разделение 401 и 403: `6960a39`; новый README: `0b144b6`; переживание перезапуска:
@@ -80,7 +81,7 @@ python3 scripts/e2e.py        # сквозной сценарий на живо�
 ```bash
 cd app && ./gradlew spotlessCheck test      # 43 теста, реальный PostgreSQL
 cd ../emulator && ./gradlew spotlessCheck test
-./scripts/check.sh                          # Ruff, rumdl, typos, shellcheck, gitleaks, hadolint, Playwright
+./scripts/check.sh                          # ruff, ty, rumdl, typos, shellcheck, gitleaks, lychee, node, Playwright
 ```
 
 Тесты ходят в настоящий PostgreSQL через `TEST_DB_URL` (по умолчанию
@@ -156,11 +157,15 @@ curl -s -X POST http://localhost:8081/scenarios \
 - **Сверка не восстанавливает историю.** `reconcile` сравнивает `executedCount` с числом
   применённых результатов и пишет `RECONCILED`; потерянные до перезапуска данные он
   не воссоздаёт — это видно как расхождение, решение за человеком.
-- **`typos` вне `PATH`.** `./scripts/check.sh` без `mise` падает на этом шаге;
-  полный прогон — `mise exec -- ./scripts/check.sh`.
-- Не внедрены: `lychee`, `hk`, `ty`, ArchUnit, Squawk,
-  `diff-cover`, StrykerJS, Betterleaks, локальный OSV — см.
-  [GAPS.md](docs/quality-gates/GAPS.md).
+- **Инструменты через mise.** `./scripts/check.sh` сам находит бинари
+  (`PATH` → `.tools/` → дерево `mise installs`) и подставляет `node` из
+  `mise.toml`; активировать mise в оболочке не нужно. `hadolint` пропускается,
+  если его нет: в проекте нет `Dockerfile`.
+- **`diff-cover` вне диффа.** Шаг есть, но в репозитории нет базы `origin/main`,
+  поэтому он честно пишет «No lines with coverage information» — порог не проверяется.
+- Не внедрены: ArchUnit, Squawk, Betterleaks, локальный OSV — см.
+  [GAPS.md](docs/quality-gates/GAPS.md). Остальные перечисленные там шлюзы
+  внедрены: `lychee`, `hk`, `ty`, `diff-cover`, StrykerJS.
 - **Фронтовые проверки в `./scripts/check.sh`.** `typecheck`, `lint` и Playwright
   идут в агрегатном прогоне, но шаг Playwright пропускается, если нет
   `web/node_modules`, браузеров или поднятого стенда; CI-джоба для него пока нет.
