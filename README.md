@@ -4,8 +4,8 @@
 локальный эмулятор, получает результат и показывает обе стороны — инициатору и
 оператору.
 
-Итоговый коммит: `3897486b0181bd96b4044c3f161f2b2fdf0d1d31`
-(`docs: point README at final commit a1e28fb`;
+Итоговый коммит: `a9c81337dbfdc59dcd583e11e80ee5260ecc4c1b`
+(`docs: final commit hash in README and checklist`;
 до него: засев демо-пользователей, переносимые проверки на любых портах,
 прогон на чистой машине Debian и пересобранный архив сессий).
 Контрольный список сдачи — [SUBMISSION.md](SUBMISSION.md).
@@ -237,5 +237,5 @@ axe (`@axe-core/playwright`, WCAG 2.0/2.1 A и AA) на трёх экранах 
 пользователю и статистика — внутри; инструкция чтения в `ARCHIVE-README.md` архива.
 
 - Репозиторий: `git@github.com:barbudour/test-task.git`, ветка `main`.
-- Полный хеш итогового коммита: `3897486b0181bd96b4044c3f161f2b2fdf0d1d31`.
+- Полный хеш итогового коммита: `a9c81337dbfdc59dcd583e11e80ee5260ecc4c1b`.
 - Хеш архива `agent-sessions.tar.gz` (sha256): `64a76b4c8aeef9092cd48348313f96f8626f0728570e5140333a7782708881a1`.
