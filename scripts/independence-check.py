@@ -11,6 +11,7 @@ D08 и ADR 0003: эмулятор — источник истины о внеш�
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -61,7 +62,21 @@ def wait_for(url, seconds=90):
 
 
 def compose(project_dir, action, service):
-    cmd = ["docker", "compose", "--project-directory", project_dir, action, service]
+    # --project-directory не задаёт имя проекта: контейнеры могли быть подняты
+    # с -p. Имя берём из COMPOSE_PROJECT_NAME или из имени каталога, как compose.
+    project = os.environ.get("COMPOSE_PROJECT_NAME") or os.path.basename(
+        os.path.abspath(project_dir)
+    )
+    cmd = [
+        "docker",
+        "compose",
+        "-p",
+        project,
+        "--project-directory",
+        project_dir,
+        action,
+        service,
+    ]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
     return result.returncode, (result.stdout + result.stderr).strip()
 

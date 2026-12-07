@@ -32,8 +32,10 @@ export async function createJob(
   return (await res.json()) as CreatedJob;
 }
 
+const EMULATOR = process.env.E2E_EMULATOR_URL ?? "http://localhost:8081";
+
 export async function setScenario(page: Page, businessKey: string, mode: string): Promise<void> {
-  const res = await page.request.post("http://localhost:8081/scenarios", {
+  const res = await page.request.post(`${EMULATOR}/scenarios`, {
     headers: { "Content-Type": "application/json" },
     data: { businessKey, mode },
   });
