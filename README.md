@@ -4,7 +4,7 @@
 локальный эмулятор, получает результат и показывает обе стороны — инициатору и
 оператору.
 
-Итоговый коммит: `34b52e8c1bac62e03de5dd317630c426a7bcd5c7`
+Итоговый коммит: `edad2397e9c2ad37ba4d24ca09dc969f50cd8b9c`
 (`docs(submission): pin final commit hash in checklist`;
 до него: тест независимости эмулятора `scripts/independence-check.py`,
 самодостаточный `scripts/check.sh`, сверенный README и пересобранный архив
@@ -222,5 +222,5 @@ axe (`@axe-core/playwright`, WCAG 2.0/2.1 A и AA) на трёх экранах 
 пользователю и статистика — внутри; инструкция чтения в `ARCHIVE-README.md` архива.
 
 - Репозиторий: `git@github.com:barbudour/test-task.git`, ветка `main`.
-- Полный хеш итогового коммита: `34b52e8c1bac62e03de5dd317630c426a7bcd5c7`.
+- Полный хеш итогового коммита: `edad2397e9c2ad37ba4d24ca09dc969f50cd8b9c`.
 - Хеш архива `agent-sessions.tar.gz` (sha256): `d64a1c2bc75db1487680cf1de469a4228c1f4587a6a4f4301143d95b0d8d3649`.
