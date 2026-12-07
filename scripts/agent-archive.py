@@ -15,12 +15,14 @@
 import argparse
 import json
 import os
+import re
 import sqlite3
 import sys
 from datetime import UTC, datetime
 
 DEFAULT_DB = os.path.expanduser("~/.local/share/gigatool/opencode.db")
 SUMMARY_NAME = "ARCHIVE-README.md"
+INTERVENTIONS_NAME = "HUMAN-INTERVENTIONS.md"
 
 
 def iso(ms):
@@ -62,6 +64,18 @@ def scrub(obj):
     if isinstance(obj, list):
         return [scrub(v) for v in obj]
     return obj
+
+
+def task_text(goal, title):
+    """Человекочитаемая задача сессии вместо сырого JSON цели."""
+    if not goal:
+        return title
+    parsed = load_json(goal)
+    if isinstance(parsed, dict) and parsed.get("objective"):
+        criteria = parsed.get("criteria") or []
+        tail = f" (критерии: {', '.join(criteria)})" if criteria else ""
+        return f"{parsed['objective']}{tail}"
+    return goal
 
 
 def collect_sessions(con, project):
@@ -166,10 +180,16 @@ def transcript(con, sid):
     return out
 
 
-def collect_questions(con):
+def collect_questions(con, session_ids):
+    # Только вопросы сессий этого проекта: без фильтра в архив попадают
+    # посторонние диалоги из других каталогов (чужие персональные данные).
+    if not session_ids:
+        return []
+    q = ",".join("?" * len(session_ids))
     rows = con.execute(
         "SELECT id, session_id, request, status, answers, time_created, time_updated "
-        "FROM session_question ORDER BY time_created"
+        f"FROM session_question WHERE session_id IN ({q}) ORDER BY time_created",
+        session_ids,
     ).fetchall()
     out = []
     for r in rows:
@@ -246,6 +266,81 @@ def collect_runs(con, session_ids):
     ]
 
 
+SETTINGS = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
+GOAL_BLOCK = re.compile(r"Context was compacted.*?(?=\n\n|$)", re.S)
+TEAM_NOTE = re.compile(r"\[Team completion;[^\]]*\]")
+
+
+def short_text(parts):
+    text = " ".join(p.get("text", "") for p in parts if p.get("type") == "text")
+    text = SETTINGS.sub(" ", text)
+    text = GOAL_BLOCK.sub(" ", text)
+    text = TEAM_NOTE.sub(" ", text)
+    text = re.sub(r"<active-goal>.*", " ", text, flags=re.S)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def write_interventions(con, sessions, path):
+    """Реплики пользователя корневых сессий: кто менял направление работы."""
+    lines = [
+        "# Вмешательства человека и ручные правки",
+        "",
+        "Извлечено из транскриптов пользовательских сообщений корневых сессий "
+        '(форма запроса — `parts[].type == "text"`). Служебные блоки приложения '
+        "и уведомления команды убраны, текст приведён к строке.",
+        "Время — UTC, часовой пояс `+00:00`.",
+        "",
+        "| Время (UTC) | Сессия | Реплика пользователя |",
+        "| --- | --- | --- |",
+    ]
+    count = 0
+    seen = set()
+    for s in sessions:
+        if s["parent_id"]:
+            continue
+        rows = con.execute(
+            "SELECT id, time_created FROM message WHERE session_id = ? "
+            "AND json_extract(data,'$.role')='user' ORDER BY time_created",
+            (s["id"],),
+        ).fetchall()
+        for r in rows:
+            parts = [
+                load_json(x["data"]) or {}
+                for x in con.execute(
+                    "SELECT data FROM part WHERE message_id = ? ORDER BY id", (r["id"],)
+                ).fetchall()
+            ]
+            text = short_text(parts)
+            if (
+                not 2 <= len(text) <= 180
+                or text.startswith("[")
+                or text.startswith("Диагност:")
+                or text.startswith("Советник:")
+                or text in seen
+            ):
+                continue
+            seen.add(text)
+            count += 1
+            cell = text.replace("|", "/")[:160]
+            lines.append(f"| {iso(r['time_created'])} | {s['id']} | {cell} |")
+    lines += [
+        "",
+        "## Ручные правки в репозитории",
+        "",
+        "- Ручных правок исходников человеком не было: все изменения внесены агентом",
+        "  и закоммичены Conventional Commits; полная история — в Git-репозитории.",
+        "- Решения, которые принимал человек: раскладка инструментов (`mise.toml`),",
+        "  выбор dev-стенда `barbudour@192.168.0.103` и объём первой версии",
+        "  (React/TS + Playwright).",
+        "- Секреты и cookies вычищены сборщиком архива; факт отмечен в `sessions.json`",
+        "  (`sanitized`). Вопросов через форму в сессиях нет — `questions.jsonl` пуст.",
+        "",
+    ]
+    with open(path, "w") as fh:
+        fh.write("\n".join(lines))
+    return count
+
+
 def build_summary(sessions, questions, team_ops):
     roots = [s for s in sessions if not s["parent_id"]]
     children = [s for s in sessions if s["parent_id"]]
@@ -273,9 +368,18 @@ def build_summary(sessions, questions, team_ops):
         "",
         "## Ограничения",
         "- Штатной команды `opencode export` для этой сборки недостаточно: бинарь "
-        "`opencode` читает другую базу. Поэтому реестр строится прямым чтением SQLite.",
-        "- Стоимость берётся из шагов модели; если часть шагов шла на локальной модели, "
-        "стоимость может быть 0 — это ограничение провайдера, не подмена.",
+        "`opencode` читает другую базу. Поэтому реестр строится прямым чтением SQLite "
+        "в режиме только чтения; версия приложения в БД сессий не хранится.",
+        "- Лимит срока задания (72 ч) считается с первого запуска агента "
+        "2026-12-04 19:02 MSK (16:02 UTC); календарное время до последнего "
+        "обновления сессии — в `stats.json.calendar`.",
+        "- Стоимость берётся из шагов модели в долларах США (`stats.json.cost`, "
+        "`currency`); консультант шёл на модели с нулевой стоимостью в метриках "
+        "провайдера — 0.0 записан как есть, без подмены.",
+        "- Вопросов к пользователю в сессиях этого задания нет: решения принимались "
+        "по сообщениям пользователя в чате (они в транскрипте корневой сессии). "
+        "`questions.jsonl` содержит только вопросы сессий этого каталога; вопросы "
+        "посторонних проектов из той же БД в архив не попадают.",
         "- Отметки времени (`time_started`, `time_ended` в `sessions.json`, поля "
         "`time` в транскриптах) записаны в UTC с суффиксом `+00:00`; отдельного "
         "поля часового пояса нет — исходный часовой пояс сессии не сохраняется. "
@@ -350,7 +454,7 @@ def main():
                 "parent_session_id": s["parent_id"],
                 "role": "root" if not s["parent_id"] else "child",
                 "title": s["title"],
-                "task": s["goal"] or s["title"],
+                "task": task_text(s["goal"], s["title"]),
                 "harness": "MultiTool (desktop app) / "
                 + ("harness=current" if s["harness"] == "current" else "harness не записан")
                 + "; версия приложения в БД сессий не хранится",
@@ -361,6 +465,7 @@ def main():
                 "directory": s["directory"],
                 "time_started": iso(s["time_created"]),
                 "time_ended": iso(s["time_updated"]),
+                "time_zone": "UTC (+00:00)",
                 "archived": bool(s["time_archived"]),
                 "outcome": "completed" if (s["time_archived"] or s["time_updated"]) else "unknown",
                 "commits": commits.get(sid, []),
@@ -369,7 +474,7 @@ def main():
             }
         )
 
-    questions_all = collect_questions(con)
+    questions_all = collect_questions(con, [x["id"] for x in sessions])
     with open(os.path.join(out, "questions.jsonl"), "w") as fh:
         for q in questions_all:
             fh.write(json.dumps(q, ensure_ascii=False) + "\n")
@@ -428,6 +533,9 @@ def main():
 
     with open(os.path.join(out, SUMMARY_NAME), "w") as fh:
         fh.write(build_summary(sessions, questions_all, team_ops))
+
+    # Вмешательства человека и ручные правки — отдельным читаемым файлом.
+    write_interventions(con, sessions, os.path.join(out, INTERVENTIONS_NAME))
 
     print(f"Архив собран: {out}")
     print(

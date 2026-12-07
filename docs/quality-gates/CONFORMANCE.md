@@ -147,6 +147,34 @@
 
 Перепроверить после правок: `cd app && ./gradlew spotlessCheck test`, `cd emulator && ./gradlew spotlessCheck test`, `./scripts/check.sh`.
 
+### Повтор на чистой машине (Debian 13, fresh DB, порты 18090/18091/15435)
+
+Прогон на второй машине с пустой базой: `e2e.py`, `independence-check.py` и Playwright
+идут с другими портами. Именно здесь проявился дефект со схемой.
+
+| Проверка | Команда (на Debian) | Результат |
+| --- | --- | --- |
+| Тесты `app` | `eclipse-temurin:23-jdk` + `TEST_DB_URL=jdbc:postgresql://host.docker.internal:15433/exchange_test`, `./gradlew spotlessCheck test` | `BUILD SUCCESSFUL`, **43 теста, 0 падений** |
+| Тесты `emulator` | тот же образ, `./gradlew spotlessCheck test` | `BUILD SUCCESSFUL` |
+| Фронт | `npm ci`, `npm run typecheck`, `npm run lint` | без замечаний |
+| Сквозной | `python3 scripts/e2e.py --url …:18090 --emulator …:18091` | все проверки пройдены |
+| Независимость | `COMPOSE_PROJECT_NAME=mt-run python3 scripts/independence-check.py …` и `--negative-control` | «Независимость эмулятора подтверждена» в обоих режимах |
+| Playwright | `E2E_BASE_URL=http://localhost:18090 E2E_EMULATOR_URL=http://localhost:18091 npx playwright test` | **16 passed** |
+| Python | `uv tool run ruff check .` и `ruff format --check .` | All checks passed, 20 файлов |
+
+Найдено этим прогоном и исправлено (коммиты `f561e37`, `6a83f48`):
+
+1. **Пустая `app_user` в чистой базе.** Демо-пользователи нигде не засеивались, `X-User: ops`
+   давал 401, 15 проверок `e2e.py` падали. Тесты маскировали дефект — создавали
+   пользователей сами. Засев `ivan`/`ops` перенесён в `V1__initial.sql`, тест берёт их из миграции.
+2. **`independence-check.py` не находил compose-проект** при ином имени: проверка
+   «app действительно недоступен» падала. Теперь `COMPOSE_PROJECT_NAME` или имя каталога, `-p` явно.
+3. **Playwright хардкодил `localhost:8081`** для эмулятора; на машине с занятым 8081
+   пять тестов падали 404. Адрес настраивается через `E2E_EMULATOR_URL`.
+
+Следствие: правка `V1__initial.sql` меняет контрольную сумму Flyway. База, поднятая
+до правки, требует `docker compose down -v` — иначе `app` не стартует (`Migration checksum mismatch`).
+
 ### Живой прогон через compose (app 8080, emulator 8081, postgres 15433)
 
 | Сценарий | Наблюдаемый результат |

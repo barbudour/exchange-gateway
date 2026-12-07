@@ -13,7 +13,7 @@
 порядок результатов: `97231b1`; архив сессий: `a314d2c`; итог #3 и README: `3481d7c`;
 разделение 401 и 403: `6960a39`; новый README: `0b144b6`; переживание перезапуска:
 `ff2f23d`; правка отчёта о соответствии: `8b964e7`.
-Хеш архива сессий: `d64a1c2bc75db1487680cf1de469a4228c1f4587a6a4f4301143d95b0d8d3649`.
+Хеш архива сессий: `__ARCHIVE__`.
 
 ## Какую проблему решает
 
@@ -41,6 +41,18 @@ docker compose up -d --build
 docker compose ps             # дождитесь healthy у трёх сервисов
 python3 scripts/demo-seed.py --url http://localhost:8080 --count 200 --users 20
 python3 scripts/e2e.py        # сквозной сценарий на живом стенде, 20 проверок
+```
+
+Проверки на другой машине и на других портах:
+
+```bash
+APP_PORT=18090 EMULATOR_PORT=18091 POSTGRES_PORT=15435 \
+  docker compose -p mt-run --env-file .env.run up -d --build
+python3 scripts/e2e.py --url http://localhost:18090 --emulator http://localhost:18091
+COMPOSE_PROJECT_NAME=mt-run python3 scripts/independence-check.py \
+  --url http://localhost:18090 --emulator http://localhost:18091 --project-dir .
+E2E_BASE_URL=http://localhost:18090 E2E_EMULATOR_URL=http://localhost:18091 \
+  npx playwright test      # из web/
 ```
 
 `scripts/e2e.py` проверяет на работающих сервисах то, что видно только в связке
@@ -119,6 +131,9 @@ curl -s -X POST http://localhost:8081/scenarios \
 
 ## Продуктовые и технические решения
 
+- **Смена схемы = пересоздание базы.** Демо-пользователи `ivan` и `ops` засеяны
+  в `V1__initial.sql`. Контрольная сумма Flyway привязана к тексту миграции:
+  если стенд поднимался до правки схемы, нужен `docker compose down -v`.
 - **`business_key` снаружи.** Инициатор может задать ключ при создании задания —
   без этого сценарии эмулятора (`POST /scenarios`, `GET /executions?businessKey=`)
   нельзя привязать к конкретному заданию; пустой ключ генерируется сервером.
@@ -223,4 +238,4 @@ axe (`@axe-core/playwright`, WCAG 2.0/2.1 A и AA) на трёх экранах 
 
 - Репозиторий: `git@github.com:barbudour/test-task.git`, ветка `main`.
 - Полный хеш итогового коммита: `edad2397e9c2ad37ba4d24ca09dc969f50cd8b9c`.
-- Хеш архива `agent-sessions.tar.gz` (sha256): `d64a1c2bc75db1487680cf1de469a4228c1f4587a6a4f4301143d95b0d8d3649`.
+- Хеш архива `agent-sessions.tar.gz` (sha256): `__ARCHIVE__`.
