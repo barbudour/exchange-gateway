@@ -88,3 +88,8 @@ CREATE TABLE app_user (
     role    text NOT NULL,
     CONSTRAINT app_user_role_check CHECK (role IN ('INITIATOR', 'OPERATOR'))
 );
+
+-- Демо-пользователи должны существовать в чистой базе: без них X-User даёт 401.
+INSERT INTO app_user (username, display_name, role) VALUES
+    ('ivan', 'Иван', 'INITIATOR'),
+    ('ops',  'Оператор', 'OPERATOR');

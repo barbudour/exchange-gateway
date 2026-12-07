@@ -48,10 +48,8 @@ class ExchangeApiTest {
 
   @BeforeEach
   void seed() {
-    if (users.findById("ivan").isEmpty()) {
-      users.save(AppUser.of("ivan", "Иван", AppUser.Role.INITIATOR));
+    if (users.findById("petr").isEmpty()) {
       users.save(AppUser.of("petr", "Пётр", AppUser.Role.INITIATOR));
-      users.save(AppUser.of("ops", "Оператор", AppUser.Role.OPERATOR));
     }
     jobs.deleteAll();
     attempts.deleteAll();
