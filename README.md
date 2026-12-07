@@ -4,8 +4,8 @@
 локальный эмулятор, получает результат и показывает обе стороны — инициатору и
 оператору.
 
-Итоговый коммит: `70445e3`
-(`docs: prepare submission checklist and sync actual check results`;
+Итоговый коммит: `d71c05f0cb53123ffd0c5a98de60af974964153a`
+(`docs(submission): pin final commit hash in checklist`;
 до него: тест независимости эмулятора `scripts/independence-check.py`,
 самодостаточный `scripts/check.sh`, сверенный README и пересобранный архив
 сессий). Контрольный список сдачи — [SUBMISSION.md](SUBMISSION.md).
@@ -222,5 +222,5 @@ axe (`@axe-core/playwright`, WCAG 2.0/2.1 A и AA) на трёх экранах 
 пользователю и статистика — внутри; инструкция чтения в `ARCHIVE-README.md` архива.
 
 - Репозиторий: `git@github.com:barbudour/test-task.git`, ветка `main`.
-- Полный хеш итогового коммита: `70445e3` (полный — после коммита правки хешей).
+- Полный хеш итогового коммита: `d71c05f0cb53123ffd0c5a98de60af974964153a`.
 - Хеш архива `agent-sessions.tar.gz` (sha256): `d64a1c2bc75db1487680cf1de469a4228c1f4587a6a4f4301143d95b0d8d3649`.
