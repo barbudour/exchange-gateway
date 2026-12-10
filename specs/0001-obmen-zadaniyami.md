@@ -3,7 +3,7 @@
 - Статус: ready-for-agent
 - Источник: <https://github.com/barbudour/test-task/issues/1>
 - Связанные решения: `CONTEXT.md`, `docs/adr/0001-two-identifiers.md`, `docs/adr/0002-two-status-axes.md`, `docs/adr/0003-emulator-source-of-truth.md`
-- Исходная вводная: `input_data/04-system-integration.md`
+- Исходная вводная: постановка задания (в репозитории не публикуется)
 - Дата: 2026-12-04
 
 ---

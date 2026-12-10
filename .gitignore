@@ -30,3 +30,6 @@ web/playwright-report/
 .rumdl_cache/
 web/coverage/
 web/reports/
+
+# Локальные архивы сдачи
+submission/
